@@ -20,20 +20,20 @@ def test_default_settings_are_secure() -> None:
 def test_cors_origins_parses_comma_separated_and_json() -> None:
     csv_settings = Settings(
         _env_file=None,
-        cors_origins="http://localhost:3000, https://console.example.org",  # type: ignore[arg-type]
+        cors_origins="http://localhost:3000, https://console.example.org",
     )
     assert csv_settings.cors_origins == ["http://localhost:3000", "https://console.example.org"]
 
     json_settings = Settings(
         _env_file=None,
-        cors_origins='["https://ops.example.org"]',  # type: ignore[arg-type]
+        cors_origins='["https://ops.example.org"]',
     )
     assert json_settings.cors_origins == ["https://ops.example.org"]
 
 
 def test_invalid_database_url_scheme_is_rejected() -> None:
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, database_url="sqlite:///tmp/test.db")  # type: ignore[arg-type]
+        Settings(_env_file=None, database_url="sqlite:///tmp/test.db")
 
 
 def test_production_rejects_debug_and_wildcard_cors() -> None:
@@ -51,7 +51,7 @@ def test_production_rejects_debug_and_wildcard_cors() -> None:
 def test_database_url_secret_is_masked_in_repr() -> None:
     settings = Settings(
         _env_file=None,
-        database_url="postgresql+psycopg://user:super_secret_pw@localhost:5432/db",  # type: ignore[arg-type]
+        database_url="postgresql+psycopg://user:super_secret_pw@localhost:5432/db",
     )
     assert "super_secret_pw" not in repr(settings)
 

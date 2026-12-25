@@ -41,7 +41,7 @@ def test_ready_reports_unavailable_and_masks_credentials_when_db_unreachable() -
     settings = Settings(
         _env_file=None,
         environment="test",
-        database_url="postgresql+psycopg://baduser:top_secret_pass@127.0.0.1:59999/nodb",  # type: ignore[arg-type]
+        database_url="postgresql+psycopg://baduser:top_secret_pass@127.0.0.1:59999/nodb",
         db_connect_timeout_seconds=1,
     )
     app = create_app(settings)

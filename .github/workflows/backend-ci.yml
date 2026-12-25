@@ -34,7 +34,7 @@ jobs:
         run: uv run --directory apps/api ruff check .
 
       - name: Run mypy
-        run: uv run --directory apps/api mypy app
+        run: uv run --directory apps/api mypy .
 
       - name: Run unit tests
         run: uv run --directory apps/api pytest -m "not integration" -v
@@ -75,6 +75,9 @@ jobs:
 
       - name: Run Alembic migrations
         run: uv run --directory apps/api alembic upgrade head
+
+      - name: Seed synthetic PostGIS integration fixtures
+        run: uv run --directory apps/api python scripts/seed_integration_db.py
 
       - name: Run PostgreSQL/PostGIS integration tests
         run: uv run --directory apps/api pytest -m integration -v

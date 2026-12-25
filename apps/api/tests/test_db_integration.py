@@ -10,14 +10,16 @@ from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app.core.config import Settings
 from app.db.session import DatabaseManager
 from app.main import create_app
+from tests.conftest import IntegrationTestEnv
 
 
 @pytest.mark.integration
-def test_live_postgres_postgis_readiness_and_migrations() -> None:
-    settings = Settings(environment="test")
+def test_live_postgres_postgis_readiness_and_migrations(
+    integration_env: IntegrationTestEnv,
+) -> None:
+    settings = integration_env.settings
     assert settings.database_url is not None, (
         "DATABASE_URL must be configured for integration tests"
     )
@@ -32,10 +34,12 @@ def test_live_postgres_postgis_readiness_and_migrations() -> None:
     assert manager.engine is not None
     try:
         with manager.engine.connect() as conn:
-            pg_version = conn.execute(text("SELECT version()")).scalar_one()
-            postgis_version = conn.execute(text("SELECT PostGIS_Version()")).scalar_one()
-            alembic_rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert "PostgreSQL" in str(pg_version)
+            pg_version = str(conn.execute(text("SELECT version()")).scalar_one())
+            postgis_version = str(conn.execute(text("SELECT PostGIS_Version()")).scalar_one())
+            alembic_rev = str(
+                conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            )
+        assert "PostgreSQL" in pg_version
         assert postgis_version
         assert alembic_rev == expected_head
     finally:

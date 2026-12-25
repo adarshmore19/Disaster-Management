@@ -403,3 +403,16 @@ If a future user decision conflicts with this file, the latest explicit user dec
   - `pnpm --dir apps/web lint` (`eslint .`, `0` errors), `pnpm --dir apps/web typecheck` (`tsc --noEmit`), `pnpm --dir apps/web test -- --run` (`4` files, `8` tests passed including `theme.test.tsx`).
   - `pnpm --dir apps/web build` (`Next.js 15.5.31`, passed; required host network for `next/font/google`).
   - Live Playwright verification across `360px`, `390px`, `768px`, `1024px`, and `1440px` viewports on `/` and `/map` (Day Watch & Night Watch modes, `.maplibregl-canvas` `cursor: crosshair`, live PostGIS locality selection `Chandsurla`, `scrollWidth === innerWidth` across all 5 breakpoints, `0` console errors).
+
+---
+
+## 21. CI PostGIS Integration Seeding & Isolation Fix (25 Dec 2026)
+
+- **Status:** `TESTED` (Root cause resolved in CI workflow, synthetic fixtures, `conftest.py`, `mypy .` typing, and isolated integration tests).
+- **Root Cause:** `.github/workflows/backend-ci.yml` booted a clean empty `flood_console_test` PostGIS DB and ran `alembic upgrade head`, then executed `pytest -m integration -v` without seeding any GIS records (`data/raw/*` & `data/processed/*` are gitignored), while `test_geography_api_integration.py` previously asserted Chandrapur dev DB state (`Chandrapur`, `1,886` localities).
+- **Fix Implemented:**
+  - Created deterministic synthetic SRID `32644` PostGIS fixture seeder ([`apps/api/tests/integration_fixtures.py`](apps/api/tests/integration_fixtures.py)) and CLI runner ([`apps/api/scripts/seed_integration_db.py`](apps/api/scripts/seed_integration_db.py)) seeding `1` synthetic district, `2` talukas, `120` grid locality polygons (`6` unnamed), `110` attributed/unclassified river segments (`15` Wardha mainstem), `4` stations (`2` verified, `2` `NULL` coords), `2` raster metadata rows, `1,560` `locality_features` rows, and `1` pending reconciliation run + `120` decisions without downloading large rasters.
+  - Added [`apps/api/tests/conftest.py`](apps/api/tests/conftest.py) `integration_env` fixture so CI runs directly against configured `flood_console_test`, while local dev runs auto-isolate onto sibling `flood_console_test` without modifying real Chandrapur data in `flood_console`.
+  - Updated [`apps/api/tests/__init__.py`](apps/api/tests/__init__.py) and test type hints so strict `uv run --directory apps/api mypy .` checks all `56` files cleanly.
+  - Updated [`.github/workflows/backend-ci.yml`](.github/workflows/backend-ci.yml) with `seed_integration_db.py` and `mypy .`.
+  - Documented full CI setup & clean-database verification in [`docs/CI_INTEGRATION_TESTING.md`](docs/CI_INTEGRATION_TESTING.md).
