@@ -1,0 +1,81 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "apps/api/**"
+      - "docker-compose.yml"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "docker-compose.yml"
+      - ".github/workflows/backend-ci.yml"
+
+jobs:
+  lint-typecheck-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install backend dependencies
+        run: uv sync --directory apps/api --frozen
+
+      - name: Run Ruff
+        run: uv run --directory apps/api ruff check .
+
+      - name: Run mypy
+        run: uv run --directory apps/api mypy app
+
+      - name: Run unit tests
+        run: uv run --directory apps/api pytest -m "not integration" -v
+
+  postgis-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: flood_console
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: flood_console_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U flood_console -d flood_console_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://flood_console:ci_test_password@localhost:5432/flood_console_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install backend dependencies
+        run: uv sync --directory apps/api --frozen
+
+      - name: Run Alembic migrations
+        run: uv run --directory apps/api alembic upgrade head
+
+      - name: Run PostgreSQL/PostGIS integration tests
+        run: uv run --directory apps/api pytest -m integration -v
+

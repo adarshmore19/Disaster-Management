@@ -1,0 +1,41 @@
+{
+  "name": "flood-action-console-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "prepare:maplibre": "node -e \"const fs=require('fs'),path=require('path');fs.mkdirSync('public',{recursive:true});fs.copyFileSync(path.join(path.dirname(require.resolve('maplibre-gl/package.json')),'dist','maplibre-gl-worker.mjs'),path.join('public','maplibre-gl-worker.mjs'))\"",
+    "predev": "pnpm prepare:maplibre",
+    "prebuild": "pnpm prepare:maplibre",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@flood-console/shared-types": "workspace:*",
+    "maplibre-gl": "^6.23.1",
+    "next": "^15.3.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.1",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "autoprefixer": "^10.4.21",
+    "eslint": "^9.27.0",
+    "eslint-config-next": "^15.3.3",
+    "jsdom": "^26.1.0",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  }
+}

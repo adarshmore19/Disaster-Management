@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --surface: #faf8f3;
+  --surface-raised: #ffffff;
+  --surface-muted: #e9e4d8;
+  --fg: #1b1f23;
+  --fg-muted: #596068;
+  --border: #d5cfc2;
+  --border-strong: #b4ac9c;
+  --accent: #1d4d8b;
+  --accent-fg: #ffffff;
+  --focus: #2563eb;
+
+  --ok-bg: #ecf7f0;
+  --ok-border: #2d6a4f;
+  --ok-fg: #184e37;
+
+  --warn-bg: #fef6e6;
+  --warn-border: #b45309;
+  --warn-fg: #7c2d12;
+
+  --danger-bg: #fdf0f0;
+  --danger-border: #b91c1c;
+  --danger-fg: #7f1d1d;
+
+  --info-bg: #edf3fa;
+  --info-border: #1d4d8b;
+  --info-fg: #1e3a5f;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #14171a;
+  --surface: #1b2024;
+  --surface-raised: #23292e;
+  --surface-muted: #1f252a;
+  --fg: #e8edf2;
+  --fg-muted: #9aa5b1;
+  --border: #313942;
+  --border-strong: #46515e;
+  --accent: #60a5fa;
+  --accent-fg: #0f172a;
+  --focus: #93c5fd;
+
+  --ok-bg: #14281e;
+  --ok-border: #34d399;
+  --ok-fg: #a7f3d0;
+
+  --warn-bg: #2a2012;
+  --warn-border: #f59e0b;
+  --warn-fg: #fde68a;
+
+  --danger-bg: #2c1618;
+  --danger-border: #f87171;
+  --danger-fg: #fecaca;
+
+  --info-bg: #172334;
+  --info-border: #60a5fa;
+  --info-fg: #bfdbfe;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Purposeful subtle panel entrance and interactive press feedback */
+@keyframes panel-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-panel-reveal {
+  animation: panel-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.control-press {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 100ms ease;
+}
+
+.control-press:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-panel-reveal {
+    animation: none;
+  }
+  .control-press,
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
