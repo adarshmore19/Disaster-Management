@@ -3,9 +3,9 @@
 ## 0. Read order
 
 Before making changes, read only these files first:
-1. `COSTCUT.md` — compact project context and hard constraints.
-2. `INFO.md` — current decisions, status and change history.
-3. The relevant section of `ARCHITECTURE.md` or `SYSTEMDESIGN.md` for the task.
+1. `docs/COSTCUT.md` — compact project context and hard constraints.
+2. `docs/INFO.md` — current decisions, status and change history.
+3. The relevant section of `docs/ARCHITECTURE.md`, `docs/SYSTEMDESIGN.md`, or `docs/DESIGN.md` for the task.
 4. The relevant source files.
 
 Do not scan the entire repository by default. Search narrowly for the symbol, route, schema or component needed.

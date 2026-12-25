@@ -337,7 +337,7 @@ If a future user decision conflicts with this file, the latest explicit user dec
 ## 17. Phase 1.0 Chandrapur Pilot & Data Availability Audit (25 Dec 2026)
 
 - **Confirmed Pilot Scope:** State `Maharashtra`, District `Chandrapur` (Census 2011 code `509`, LGD code `473`, `15` talukas, `1,828` rows in DataMeet `mh.csv`), Basin `Godavari`, Rivers `Wardha`, `Wainganga`, and `Erai`, Granularity `Village/locality`, Objective `Historical flood impact estimation and decision support`.
-- **Data Register:** Created [`docs/DATA_SOURCE_REGISTER.md`](docs/DATA_SOURCE_REGISTER.md) with verified HTTP checks, access methods, licenses, and strict status tags.
+- **Data Register:** Created [`DATA_SOURCE_REGISTER.md`](DATA_SOURCE_REGISTER.md) with verified HTTP checks, access methods, licenses, and strict status tags.
 - **Verified Immediately Accessible Datasets (`VERIFIED_ACCESS` / `API_AVAILABLE`):**
   - Village boundaries: DataMeet `indian_village_boundaries` (`mh.csv` = `1,828` Chandrapur rows, `mh1.geojson`, `mh2.geojson`, `ODbL`).
   - Terrain & land cover: Copernicus DEM GLO-30 (`N19_00_E079_00`, `N20_00_E079_00` on AWS S3, `CC BY 4.0`) and ESA WorldCover (`10 m` on AWS S3, `CC BY 4.0`).
@@ -364,7 +364,7 @@ If a future user decision conflicts with this file, the latest explicit user dec
   - `monitoring_stations`: `4` (`Bamni (balharsha)` & `Pauni` verified CWC; `Ghugus` & `Ashti` `unverified_location` with `NULL` coords).
   - `raster_datasets`: `2` clipped `EPSG:32644` GeoTIFF derivatives (`chandrapur_dem_glo30_32644.tif` 30m, `chandrapur_worldcover_2021_32644.tif` 10m).
 - **LGD Reconciliation Blocker:** Official `lgdirectory.gov.in` and `mahavillages.mahabhumi.gov.in` bulk downloads are CAPTCHA-gated; localities remain `unreconciled_no_lgd` (`lgd_code = NULL`) until an operator exports `data/raw/lgd_chandrapur_villages.csv`.
-- **Full Pipeline Documentation:** Recorded in [`docs/GIS_DATA_PIPELINE.md`](docs/GIS_DATA_PIPELINE.md).
+- **Full Pipeline Documentation:** Recorded in [`GIS_DATA_PIPELINE.md`](GIS_DATA_PIPELINE.md).
 - **Verification Executed:** `ruff check .` (passed), `mypy app` (`38` source files, passed), `pytest -v` (`20 passed`), `pnpm lint` / `typecheck` / `test` (`7 passed`) / `next build` (passed), and live Playwright verification of `http://localhost:3000/map` (`0` console errors, `Villages (1886)`, `HydroRIVERS (2261)`, and live village inspector click verified).
 
 ---
@@ -385,7 +385,7 @@ If a future user decision conflicts with this file, the latest explicit user dec
   - `uv run --directory apps/api pytest -v`: **`27 passed`** (`22` unit + `5` live PostGIS integration tests).
   - `pnpm --dir apps/web lint` (`0` errors), `typecheck`, `test -- --run` (`7 passed` across `3` files), `build` (Next.js `15.5.31`): all passed.
   - Live runtime verification (`uvicorn` + `next start`): `/api/v1/health` `200`, `/api/v1/ready` `200` (PostGIS `3.4`), `/api/v1/geography/reconciliation/summary` `200`, CORS `http://localhost:3000`, `WEB /` `200`, `WEB /map` `200`, `/maplibre-gl-worker.mjs` `200`.
-- **Full Technical Report:** Created [`docs/GEOGRAPHIC_DATA_QUALITY.md`](docs/GEOGRAPHIC_DATA_QUALITY.md).
+- **Full Technical Report:** Created [`GEOGRAPHIC_DATA_QUALITY.md`](GEOGRAPHIC_DATA_QUALITY.md).
 - **Remaining Blockers & Next Milestone:** Official LGD village CSV remains pending manual CAPTCHA export; `Erai` river naming & `Ghugus`/`Ashti` coordinates remain unverified; village-level historical flood labels and post-2013/2020 hydro-met/rainfall datasets remain open for **Phase 1.3 / Phase 2**.
 
 ---
@@ -411,8 +411,14 @@ If a future user decision conflicts with this file, the latest explicit user dec
 - **Status:** `TESTED` (Root cause resolved in CI workflow, synthetic fixtures, `conftest.py`, `mypy .` typing, and isolated integration tests).
 - **Root Cause:** `.github/workflows/backend-ci.yml` booted a clean empty `flood_console_test` PostGIS DB and ran `alembic upgrade head`, then executed `pytest -m integration -v` without seeding any GIS records (`data/raw/*` & `data/processed/*` are gitignored), while `test_geography_api_integration.py` previously asserted Chandrapur dev DB state (`Chandrapur`, `1,886` localities).
 - **Fix Implemented:**
-  - Created deterministic synthetic SRID `32644` PostGIS fixture seeder ([`apps/api/tests/integration_fixtures.py`](apps/api/tests/integration_fixtures.py)) and CLI runner ([`apps/api/scripts/seed_integration_db.py`](apps/api/scripts/seed_integration_db.py)) seeding `1` synthetic district, `2` talukas, `120` grid locality polygons (`6` unnamed), `110` attributed/unclassified river segments (`15` Wardha mainstem), `4` stations (`2` verified, `2` `NULL` coords), `2` raster metadata rows, `1,560` `locality_features` rows, and `1` pending reconciliation run + `120` decisions without downloading large rasters.
-  - Added [`apps/api/tests/conftest.py`](apps/api/tests/conftest.py) `integration_env` fixture so CI runs directly against configured `flood_console_test`, while local dev runs auto-isolate onto sibling `flood_console_test` without modifying real Chandrapur data in `flood_console`.
-  - Updated [`apps/api/tests/__init__.py`](apps/api/tests/__init__.py) and test type hints so strict `uv run --directory apps/api mypy .` checks all `56` files cleanly.
-  - Updated [`.github/workflows/backend-ci.yml`](.github/workflows/backend-ci.yml) with `seed_integration_db.py` and `mypy .`.
-  - Documented full CI setup & clean-database verification in [`docs/CI_INTEGRATION_TESTING.md`](docs/CI_INTEGRATION_TESTING.md).
+  - Created deterministic synthetic SRID `32644` PostGIS fixture seeder ([`../apps/api/tests/integration_fixtures.py`](../apps/api/tests/integration_fixtures.py)) and CLI runner ([`../apps/api/scripts/seed_integration_db.py`](../apps/api/scripts/seed_integration_db.py)) seeding `1` synthetic district, `2` talukas, `120` grid locality polygons (`6` unnamed), `110` attributed/unclassified river segments (`15` Wardha mainstem), `4` stations (`2` verified, `2` `NULL` coords), `2` raster metadata rows, `1,560` `locality_features` rows, and `1` pending reconciliation run + `120` decisions without downloading large rasters.
+  - Added [`../apps/api/tests/conftest.py`](../apps/api/tests/conftest.py) `integration_env` fixture so CI runs directly against configured `flood_console_test`, while local dev runs auto-isolate onto sibling `flood_console_test` without modifying real Chandrapur data in `flood_console`.
+  - Updated [`../apps/api/tests/__init__.py`](../apps/api/tests/__init__.py) and test type hints so strict `uv run --directory apps/api mypy .` checks all `56` files cleanly.
+  - Updated [`../.github/workflows/backend-ci.yml`](../.github/workflows/backend-ci.yml) with `seed_integration_db.py` and `mypy .`.
+  - Documented full CI setup & clean-database verification in [`CI_INTEGRATION_TESTING.md`](CI_INTEGRATION_TESTING.md).
+
+---
+
+## 22. Documentation Consolidation into `docs/` (25 Dec 2026)
+
+- **Decision:** Consolidated `AGENT.md`, `ARCHITECTURE.md`, `COSTCUT.md`, `DESIGN.md`, `INFO.md`, and `SYSTEMDESIGN.md` from the repository root into `docs/`, retaining only [`../README.md`](../README.md) in the root directory. Updated cross-links across `README.md`, `docs/INDEX.md`, `docs/AGENT.md`, and `docs/INFO.md`.

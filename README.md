@@ -154,7 +154,7 @@ Targets must be agreed with users in week 2, before looking at final test result
 
 ## 10. Architecture & repository structure
 
-The application is structured as a modular monolith (`Next.js` web console + `FastAPI` API + `PostgreSQL/PostGIS`, with no microservices, queues, or external object storage in Phase 0). See [`ARCHITECTURE.md`](ARCHITECTURE.md) for component boundaries.
+The application is structured as a modular monolith (`Next.js` web console + `FastAPI` API + `PostgreSQL/PostGIS`, with no microservices, queues, or external object storage in Phase 0). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for component boundaries.
 
 ```text
 Disaster-Management/
@@ -168,7 +168,7 @@ Disaster-Management/
 ├── data/
 │   ├── raw/                 # Ignored raw datasets (.gitkeep only)
 │   └── processed/           # Ignored processed outputs (.gitkeep only)
-├── docs/                    # Documentation index (core 6 docs remain in root)
+├── docs/                    # Consolidated architecture, design, QA, and data docs (`README.md` stays at root)
 ├── scripts/                 # Local runtime smoke-check script
 ├── .github/workflows/       # Backend and Frontend GitHub Actions CI
 ├── .env.example             # Environment variable template (never commit .env)
@@ -260,15 +260,17 @@ uv run --directory apps/api python ../../scripts/smoke_check.py
 
 ## 12. Repository documentation
 
-- [`AGENT.md`](AGENT.md): instructions and boundaries for coding agents.
-- [`COSTCUT.md`](COSTCUT.md): compact context and token-saving rules.
-- [`ARCHITECTURE.md`](ARCHITECTURE.md): technical architecture and component boundaries.
-- [`SYSTEMDESIGN.md`](SYSTEMDESIGN.md): workflows, data concepts, interfaces and non-functional requirements.
-- [`INFO.md`](INFO.md): project memory, decisions, change log and current unknowns.
+- [`docs/AGENT.md`](docs/AGENT.md): instructions and boundaries for coding agents.
+- [`docs/COSTCUT.md`](docs/COSTCUT.md): compact context and token-saving rules.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): technical architecture and component boundaries.
+- [`docs/SYSTEMDESIGN.md`](docs/SYSTEMDESIGN.md): workflows, data concepts, interfaces and non-functional requirements.
+- [`docs/DESIGN.md`](docs/DESIGN.md): mandatory frontend design system and UI quality standard.
+- [`docs/INFO.md`](docs/INFO.md): project memory, decisions, change log and current unknowns.
 - [`docs/DATA_SOURCE_REGISTER.md`](docs/DATA_SOURCE_REGISTER.md): Chandrapur pilot data availability register, licences, and verification statuses.
 - [`docs/GIS_DATA_PIPELINE.md`](docs/GIS_DATA_PIPELINE.md): Phase 1.1 Chandrapur GIS ingestion, checksums, geometry repairs, and reconciliation report.
 - [`docs/GEOGRAPHIC_DATA_QUALITY.md`](docs/GEOGRAPHIC_DATA_QUALITY.md): Phase 1.2 LGD reconciliation workflow, river attribution, station quality, and extracted terrain/land-cover features.
-- [`docs/INDEX.md`](docs/INDEX.md): index pointing to root project documentation.
+- [`docs/CI_INTEGRATION_TESTING.md`](docs/CI_INTEGRATION_TESTING.md): CI PostGIS seeding and isolated integration testing architecture.
+- [`docs/INDEX.md`](docs/INDEX.md): documentation index inside `docs/`.
 
 ## 13. Current status and known limitations
 
