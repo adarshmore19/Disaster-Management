@@ -1,27 +1,19 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 import type { ReactNode } from "react";
+import { OpsSessionProvider } from "@/components/OpsSessionProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { BRAND_CONFIG } from "@/lib/brand";
 import "./globals.css";
 
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "District Flood Action Console · Chandrapur",
+  title: `${BRAND_CONFIG.platformName} · ${BRAND_CONFIG.deploymentName}`,
   description:
     "Chandrapur district-level riverine flood decision-support console for situational awareness and officer coordination.",
+  icons: {
+    icon: "/favicon.svg",
+  },
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var k="flood-console-theme";var p=localStorage.getItem(k);var d=p==="dark"||(p!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";}}catch(e){}})();`;
@@ -31,13 +23,15 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-canvas text-ink antialiased">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <OpsSessionProvider>{children}</OpsSessionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

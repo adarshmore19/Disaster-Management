@@ -15,7 +15,9 @@
   },
   "dependencies": {
     "@flood-console/shared-types": "workspace:*",
+    "geist": "^1.10.0",
     "maplibre-gl": "^6.23.1",
+    "motion": "^15.0.3",
     "next": "^15.3.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

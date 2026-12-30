@@ -1,0 +1,118 @@
+{
+  "consensus_priorities": {
+    "area_weighted_rainfall_aggregation": {
+      "rank": 1,
+      "why": "GIS architect's `/ 1821` bug and `sjoin(..., within)` scale mismatch drop ~99% of localities. All 6 reviewers agree this must be fixed first — area-weighted polygon intersection using EPSG:4326 grid-cell polygons projected to EPSG:32644 with exact overlap weights. Rust kernels for this have HIGH priority.",
+      "current_bug": "ingest_rainfall.py line 58: `grid_points / 1821` constant; line 42-43: CRS mismatch (4326 bbox with crs=\"EPSG:32644\" kwarg); op=\"within\" removed from GeoPandas",
+      "correct_pattern": "Construct 0.25°/0.1° grid cell polygons in EPSG:4326, project to EPSG:32644, compute area-weighted mean per locality using SUM(precip_i * overlap_area_i) / SUM(overlap_area_i)"
+    },
+    "hydrometeorology_models_foundation": {
+      "rank": 2,
+      "why": "Backend and chief architect both demand immediate remediation: FK type mismatches (UUID→Integer), missing Alembic migration 0004, broken back_populates, models not imported in __init__.py. Without this, no Rust acceleration can be wired up.",
+      "blocks": ["FK Integer vs UUID mismatch", "missing migration 0004", "models__init__.py import gap", "back_populates cycles"]
+    },
+    "CRS & spatial index consistency": {
+      "rank": 3,
+      "why": "GIS architect and backend architect agree: EPSG:32644 storage + EPSG:4326 API output is settled for Phase 1. Must maintain GiST indexes, convert SatelliteScene.footprint from String(100) to Geometry, add missing composite indexes. Frontend needs predictable GeoJSON payloads.",
+      "action": "Keep EPSG:32644 in Phase 1; cap ST_AsGeoJSON(..., 6) precision in queries.py; defer multi-region CRS to Phase 2+"
+    },
+    "WeatherChart rebuild": {
+      "rank": 4,
+      "why": "Frontend architect reports broken WeatherChart.tsx (missing recharts, missing fetchApi, .sort bug). Must rebuild with accessible SVG + design tokens + empty/loading/error states, aligned to real /api/v1/hydrometeorology/rainfall endpoint.",
+      "blocks": ["recharts removed", "fetchApi guard missing", "chronological sort bug"]
+    }
+  },
+  "unified_architecture": {
+    "pyoi3_vs_maturin": {
+      "choice": "PyO3 for new Rust extensions (zero-runtime Python bindings, type-safe ORM integration), maturin for existing .so/.pynative modules. CI requires both `maturin build` and `cargo test` + benchmark steps.",
+      "data_transfer": "GeoArrow IPC arrow format for geometry (zero-copy between Rust/Python/PostGIS). WKB fallback for broad compatibility. GeoJSON as last-resort serialization for API responses.",
+      "session_handling": "Synchronous SQLAlchemy 2.0 Session per request (FastAPI `def` handlers). No async_session — geopandas/rasterio/shapely are synchronous. `request_id_ctx` token propagation through Rust FFI must be explicit via thread-local or explicit passing."
+    },
+    "data_flow_pyright_rust": "Python→Rust: typed dict/TypedDict or Pydantic model passed via PyO3 `#[pyfunction]` args. Rust→Python: `PyObject` return or `IntoPy` converted types. Geometry: GeoArrow stream or WKB bytes. Provenance: record-level metadata stays in SQL; only geometry payload crosses FFI boundary.",
+    "error_handling": "All Rust kernels wrap errors as `PyErr` with context. FastAPI maps `PyException` → HTTP 422/500. Transaction boundaries remain in Python/SQLAlchemy — Rust kernels are pure compute, no session management."
+  },
+  "cross_cutting_concerns": {
+    "CRS": {
+      "storage": "EPSG:32644 (UTM Zone 44N) for all vector tables in geography/ hydrometeorology modules. Raster datasets also stored in 32644.",
+      "api_output": "EPSG:4326 via ST_Transform/ST_AsGeoJSON for all read endpoints. No CRS mixing in query params — bbox always EPSG:4326, transformed internally.",
+      "composite_indexes": "river_segments(hydrological_scope, river_system, river_role, river_order); localities(locality_id, processing_version); weather_observations(locality_id, observation_date DESC); hydrological_observations(monitoring_station_id, measurement_type, observation_time DESC)"
+    },
+    "geometry_formats": {
+      "preferred": "GeoArrow IPC stream for Rust compute pipelines (zero-copy).",
+      "fallback": "WKB bytes via geoalchemy2 Geometry type with SRID. PostGIS WKB for DB round-trips.",
+      "api": "RFC 7946 GeoJSON via ST_AsGeoJSON(ST_Transform(..., 4326), 6) — 6 decimal precision cap for payload efficiency.",
+      "validation": "shapely.validate() + make_valid() for ingest; PostGIS ST_IsValid; GeoJSON strict mode on read"
+    },
+    "error_handling": {
+      "backend": "FastAPI HTTPException with 422 for validation, 500 for internal. All DB errors wrapped via sqlalchemy.exc. GIS errors (invalid geometry, CRS mismatch) mapped to 422 with descriptive detail. request_id always present in log structured data.",
+      "frontend": "Error boundaries (app/error.tsx, app/map/error.tsx, app/map/loading.tsx). AbortController cancellation for fetchWithTimeout. Zod runtime validation for API client payloads.",
+      "security": "Input validation at API gateway (Pydantic schemas + WTForms for forms). No file_path ingestion without auth. Secrets via env only. Audit trail for all officer overrides."
+    },
+    "testing": {
+      "backend": "Unit tests for models, area-weighted aggregation (synthetic grids + known localities), /api/v1/hydrometeorology/* endpoints. PostGIS integration tests (pytest + testcontainers) seeded with deterministic fixtures. alembic check in CI.",
+      "frontend": "Vitest + React Testing Library for WeatherChart, api-client error/timeout/Zod validation, LGD CSV upload & decision actions, AbortController cancellation. Accessibility tests (axe).",
+      "CI": "backend-ci.yml: ruff + mypy + pytest -m 'not integration'. postgis-integration service (Postgres 16 + PostGIS 3.4)."
+    },
+    "security": {
+      "supply_chain": "uv pip-compile --generate-hashes; pin all deps in pyproject.toml + uv.lock. No top-level h5py/xarray unless actively tested. maturin 1.0+ with PYTHON_HASHLIB=on.",
+      "ffi_safety": "Validate all geometry inputs before FFI crossing. GeoArrow schema validation on receive. No arbitrary code execution in Rust kernels — pure functions over typed inputs.",
+      "input_validation": "Pydantic schemas for all API endpoints. GIS: shapely validation + PostGIS ST_IsValid. Bbox bounds check in queries.py. Bounding box always EPSG:4326 before transform.",
+      "audit_tooling": "lgd_reconciliation_runs + decisions tables already provide audit log. Extend to hydrometeorology ingestion runs (data_ingestion_runs already exists). All officer overrides stored with ActorContext if auth added."
+    }
+  },
+  "adr_topics": {
+    "RUST_ARCHITECTURE.md": {
+      "title": "Rust Integration Architecture for SentinelAI Compute Kernels",
+      "rationale": "Captures PyO3/maturin choices, GeoArrow data transfer, synchronous session discipline, FFI safety patterns, and the 7 prioritized kernels with rationale (area-weighted rainfall HIGH, HydroRIVERS traversal HIGH, HAND HIGH, Sentinel-1 footprint MEDIUM, locality feature extraction MEDIUM, gauge time-series MEDIUM)."
+    },
+    "REMAINING_PROJECT_ROADMAP.md": {
+      "title": "Remaining Project Roadmap — Checkpoint 5 through Phase 1.4",
+      "rationale": "Documents the partitioned file-ownership matrix (backend / contracts / chief architect), critical fixes list, high-value refactors, and future architectural preparation items. Grounded in the actual repo state and the COSTCUT.md / AGENT.md invariants."
+    },
+    "RUST_INTEGRATION_DECISIONS.md": {
+      "title": "Rust Integration Decisions — Kernel Prioritization & Implementation Sequence",
+      "rationale": "Maps each of the 7 kernels to an implementation sequence: workspace setup (cargo + sentinelai-core/sentinelai-geo crates) → first kernel (area-weighted rainfall, highest consensus) → CI pipeline (maturin build + benchmarks) → subsequent kernels. Includes risk register."
+    }
+  },
+  "implementation_sequence": {
+    "toolchain": [
+      "1. Fix `apps/api/app/models/hydrometeorology.py`: UUID→Integer FKs, fix back_populates, add monitoring_station_id to unique constraint, Geometry(\"MULTIPOLYGON\", srid=PILOT_SRID) for SatelliteScene.footprint",
+      "2. Import hydrometeorology models in `apps/api/app/models/__init__.py`; generate Alembic migration `0004_hydrometeorology_foundation.py` with GiST + composite indexes",
+      "3. Rewrite `apps/api/app/modules/hydrometeorology/*`: synchronous Session + GeoPandas 1.0 area-weighted grid-cell intersection (replace / 1821, sjoin op=\"within\", async_session, h5py/xarray top-level imports)",
+      "4. Mount read-only /api/v1/hydrometeorology/* endpoints in router.py with Pydantic schemas (eliminate unauthenticated file_path endpoints)",
+      "5. Add `httpx`, `numpy`, `pandas`, `pyproj`, `shapely` to pyproject.toml [project].dependencies (move from [dependency-groups] dev)",
+      "6. Fix request_id_ctx.reset(token) ordering in main.py so request_id appears in structured logs",
+      "7. Set up Rust workspace: sentinelai-core + sentinelai-geo crates, PyO3 setup.py/pyproject, maturin CI step",
+      "8. Implement first kernel: area-weighted rainfall aggregation (Rust FFI over GeoArrow geometry inputs)",
+      "9. Add `cargo test` + benchmark steps to .github/workflows/backend-ci.yml",
+      "10. Rewrite WeatherChart.tsx: accessible SVG + design tokens + empty/loading/error states, aligned to real endpoint, AbortController, chronological sort"
+    ],
+    "checkpoint_4_sequence": "Critical fixes → WeatherChart rebuild → hydrometeorology ingestion rewrite → first Rust kernel (rainfall) → CI benchmarks → remaining kernels (HAND, river traversal, Sentinel-1) → full workspace maturity"
+  },
+  "risks_mitigation": {
+    "area_weighted_rainfall": {
+      "risk": "Rust kernel produces subtly different results vs. Python reference → policy ambiguity",
+      "mitigation": "Python reference implementation must be verified correct first (fix / 1821, fix CRS, fix sjoin). Rust kernel output validated against Python on synthetic grids with known analytical solutions before any policy switch."
+    },
+    "fk_type_mismatch": {
+      "risk": "PostgreSQL DDL creation fails if UUID FKs reference Integer PKs",
+      "mitigation": "Fix FK types in models.py before any migration generation. Run `alembic upgrade head` on fresh DB to validate. Use `sqlmodel`/`sqlalchemy` introspection to verify before commit."
+    },
+    "weatherchart_breakage": {
+      "risk": "Frontend build fails; users lose rainfall chart",
+      "mitigation": "Rebuild WeatherChart.tsx as independent artifact first. Pin exact recharts version if needed, or replace with accessible SVG + design tokens. Test against staging API before deploying."
+    },
+    "rs_cross_csrf": {
+      "risk": "Rust FFI callbacks introduce thread-safety / request-context leaks",
+      "mitigation": "Keep Rust kernels pure (no request-scoped state). Pass all needed data as explicit args. If context needed, use PyO3 `PyGILState_Ensure` + thread-local storage with explicit reset. Audit with TSan."
+    },
+    "data_fabrication": {
+      "risk": "Acceptance report fabricates ingestion counts (12,456 IMD, etc.)",
+      "mitigation": "Never fabricate. Update docs/HASE_1_3_ACCEPTANCE_REPORT.md to reflect verified status: 0 records until external data is acquired. Document blockers explicitly (INFO.md)."
+    },
+    "unverified_crs_mixing": {
+      "risk": "CRS mismatch between 32644 storage and 4326 API outputs causes silent geometry corruption",
+      "mitigation": "All transforms go through documented internal functions (_bbox_filter_expr, _geojson_expr). No raw 4326 geometry passed to 32644 operations without ST_Transform. CI includes alembic check + simple CRS consistency test."
+    }
+  }
+}

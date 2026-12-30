@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.core.auth import ActorContext, require_operator
 from app.db.session import get_db
 from app.modules.geography.lgd_service import (
     build_reconciliation_summary,
@@ -249,13 +250,15 @@ def get_reconciliation_decisions(
 )
 def upload_lgd_csv_for_reconciliation(
     payload: LgdCsvImportRequest,
+    actor: ActorContext = Depends(require_operator),  # noqa: B008
     db: Session = Depends(get_db),  # noqa: B008
 ) -> LgdReconciliationSummaryResponse:
+    created_by = actor.actor_id if actor.authenticated else payload.created_by
     run_lgd_reconciliation(
         db,
         csv_content=payload.csv_content,
         file_name=payload.file_name,
-        created_by=payload.created_by,
+        created_by=created_by,
         apply_exact_matches=payload.apply_exact_matches,
     )
     return LgdReconciliationSummaryResponse(**build_reconciliation_summary(db))
@@ -269,13 +272,15 @@ def upload_lgd_csv_for_reconciliation(
 def review_reconciliation_decision(
     decision_id: int,
     payload: LgdDecisionActionRequest,
+    actor: ActorContext = Depends(require_operator),  # noqa: B008
     db: Session = Depends(get_db),  # noqa: B008
 ) -> LgdDecisionSummary:
+    decided_by = actor.actor_id if actor.authenticated else payload.decided_by
     decision, loc = record_manual_decision(
         db,
         decision_id=decision_id,
         action=payload.action,
-        decided_by=payload.decided_by,
+        decided_by=decided_by,
         lgd_code=payload.lgd_code,
         note=payload.note,
     )

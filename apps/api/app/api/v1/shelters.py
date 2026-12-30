@@ -1,0 +1,114 @@
+"""Verified shelter management endpoints under /api/v1/shelters."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.core.auth import ActorContext, require_permission
+from app.db.session import get_db
+from app.modules.operations.shelters_service import (
+    create_shelter,
+    get_shelter_detail,
+    list_shelters,
+    shelters_geojson,
+    update_shelter,
+    update_shelter_occupancy,
+    verify_shelter,
+)
+from app.schemas.operations import (
+    ShelterCreateRequest,
+    ShelterItem,
+    ShelterListResponse,
+    ShelterOccupancyRequest,
+    ShelterUpdateRequest,
+    ShelterVerifyRequest,
+)
+
+router = APIRouter(prefix="/shelters", tags=["shelters"])
+
+
+@router.get("/geojson", response_model=dict[str, Any])
+def get_shelters_geojson_endpoint(
+    db: Annotated[Session, Depends(get_db)],
+    _actor: Annotated[ActorContext, Depends(require_permission("shelters:view"))],
+    verified_only: Annotated[bool, Query()] = True,
+) -> dict[str, Any]:
+    """Return EPSG:4326 GeoJSON of shelters (defaults to verified shelters only)."""
+    return shelters_geojson(db, verified_only=verified_only)
+
+
+@router.get("", response_model=ShelterListResponse)
+def list_shelters_endpoint(
+    db: Annotated[Session, Depends(get_db)],
+    _actor: Annotated[ActorContext, Depends(require_permission("shelters:view"))],
+    operational_status: Annotated[str | None, Query()] = None,
+    verification_status: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ShelterListResponse:
+    """List shelters with status/verification filtering and capacity summaries."""
+    return list_shelters(
+        db,
+        status_filter=operational_status,
+        verification_filter=verification_status,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post("", response_model=ShelterItem, status_code=status.HTTP_201_CREATED)
+def create_shelter_endpoint(
+    payload: ShelterCreateRequest,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[ActorContext, Depends(require_permission("shelters:create"))],
+) -> ShelterItem:
+    """Register a shelter (remains unverified until explicit officer verification)."""
+    return create_shelter(db, payload, actor=actor)
+
+
+@router.get("/{shelter_id}", response_model=ShelterItem)
+def get_shelter_endpoint(
+    shelter_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+    _actor: Annotated[ActorContext, Depends(require_permission("shelters:view"))],
+) -> ShelterItem:
+    """Return single shelter record."""
+    return get_shelter_detail(db, shelter_id)
+
+
+@router.patch("/{shelter_id}", response_model=ShelterItem)
+def update_shelter_endpoint(
+    shelter_id: uuid.UUID,
+    payload: ShelterUpdateRequest,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[ActorContext, Depends(require_permission("shelters:verify"))],
+) -> ShelterItem:
+    """Edit shelter attributes with capacity and verification invariants."""
+    return update_shelter(db, shelter_id, payload, actor=actor)
+
+
+@router.post("/{shelter_id}/verify", response_model=ShelterItem)
+def verify_shelter_endpoint(
+    shelter_id: uuid.UUID,
+    payload: ShelterVerifyRequest,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[ActorContext, Depends(require_permission("shelters:verify"))],
+) -> ShelterItem:
+    """Verify a shelter so it can enter operational status."""
+    return verify_shelter(db, shelter_id, payload, actor=actor)
+
+
+@router.post("/{shelter_id}/occupancy", response_model=ShelterItem)
+def update_shelter_occupancy_endpoint(
+    shelter_id: uuid.UUID,
+    payload: ShelterOccupancyRequest,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[ActorContext, Depends(require_permission("shelters:update_occupancy"))],
+) -> ShelterItem:
+    """Update real-time shelter occupancy within verified capacity limits."""
+    return update_shelter_occupancy(db, shelter_id, payload, actor=actor)
+

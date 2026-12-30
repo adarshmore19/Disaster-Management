@@ -331,3 +331,48 @@ def run_river_attribution_in_db(session: Session) -> dict[str, int]:
 
     session.commit()
     return counts
+
+
+def trace_upstream_basin(
+    nodes: list[RiverNode],
+    anchor_ids: list[str],
+    max_hops: int | None = None,
+) -> tuple[dict[str, list[str]], str]:
+    """Trace upstream river segments for anchor IDs via Rust petgraph or Python fallback."""
+    try:
+        import sentinelai_river_network_kernel as river_kernel
+
+        edges = [
+            (
+                n.source_river_id,
+                n.next_down_id if n.next_down_id and n.next_down_id != "0" else None,
+                1.0,
+                float(n.catchment_sq_km or 0.0),
+                int(n.river_order or 0),
+            )
+            for n in nodes
+        ]
+        results = river_kernel.py_trace_upstream(edges, anchor_ids, max_hops)
+        return {r.anchor_id: list(r.upstream_segment_ids) for r in results}, "rust"
+    except ImportError:
+        upstream_adj: dict[str, list[str]] = defaultdict(list)
+        node_ids = {n.source_river_id for n in nodes}
+        for n in nodes:
+            if n.next_down_id and n.next_down_id in node_ids:
+                upstream_adj[n.next_down_id].append(n.source_river_id)
+        out: dict[str, list[str]] = {}
+        for anchor in anchor_ids:
+            visited: set[str] = set()
+            q: deque[tuple[str, int]] = deque([(anchor, 0)])
+            collected: list[str] = []
+            while q:
+                cur, depth = q.popleft()
+                if max_hops is not None and depth >= max_hops:
+                    continue
+                for parent in upstream_adj.get(cur, []):
+                    if parent not in visited:
+                        visited.add(parent)
+                        collected.append(parent)
+                        q.append((parent, depth + 1))
+            out[anchor] = collected
+        return out, "python"

@@ -18,7 +18,6 @@ from geoalchemy2.shape import from_shape
 from pyproj import Transformer
 from rasterio.enums import Resampling
 from shapely.geometry import Point
-from shapely.ops import transform as shapely_transform
 from shapely.ops import unary_union
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -36,6 +35,7 @@ from app.modules.geography.data_source_registry import register_data_source
 from app.modules.geography.geometry_utils import (
     GeometryValidationError,
     compute_sha256,
+    reproject_geometry,
     validate_and_reproject_geometry,
 )
 from app.modules.geography.raster_utils import (
@@ -1003,7 +1003,7 @@ def run_chandrapur_ingestion(session: Session, data_dir: Path) -> IngestSummary:
 
     district_geom_32644 = to_shape(district.geom)
     to_4326 = Transformer.from_crs(f"EPSG:{PILOT_SRID}", "EPSG:4326", always_xy=True)
-    district_geom_4326 = shapely_transform(to_4326.transform, district_geom_32644)
+    district_geom_4326 = reproject_geometry(district_geom_32644, to_4326)
 
     river_count, river_checksum = ingest_hydrorivers(session, data_dir, district_geom_4326.bounds)
     station_count, station_checksum = ingest_monitoring_stations(

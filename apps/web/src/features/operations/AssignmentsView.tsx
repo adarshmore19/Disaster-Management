@@ -1,0 +1,334 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { motion } from "motion/react";
+import { useOpsSession } from "@/components/OpsSessionProvider";
+import {
+  formatUtcTimestamp,
+  severityBadgeClass,
+  statusBadgeClass,
+} from "@/features/operations/ops-ui";
+import {
+  acceptAssignment,
+  cancelAssignment,
+  completeAssignment,
+  createAssignment,
+  declineAssignment,
+  fetchAssignments,
+  fetchIncidents,
+  fetchResources,
+  fetchStaffUsers,
+  progressAssignment,
+} from "@/lib/api-client";
+import { MOTION_DURATION, MOTION_EASE_OUT_EXPO } from "@/lib/motion";
+import type { AssignmentItem, IncidentItem, ResourceItem, UserAccountItem } from "@/types/api";
+
+export function AssignmentsView() {
+  const { hasPermission } = useOpsSession();
+  const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
+  const [incidents, setIncidents] = useState<IncidentItem[]>([]);
+  const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [staff, setStaff] = useState<UserAccountItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [incidentId, setIncidentId] = useState("");
+  const [responderId, setResponderId] = useState("");
+  const [selectedResourceIds, setSelectedResourceIds] = useState<string[]>([]);
+  const [priority, setPriority] = useState("high");
+  const [notes, setNotes] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [asgnList, incList, resList, userList] = await Promise.all([
+        fetchAssignments({ limit: 100 }),
+        fetchIncidents({ verification_status: "verified", limit: 50 }),
+        fetchResources({ availability_status: "available", limit: 50 }),
+        fetchStaffUsers().catch(() => [] as UserAccountItem[]),
+      ]);
+      setAssignments(asgnList.items);
+      setIncidents(incList.items);
+      setResources(resList.items);
+      setStaff(userList);
+      if (incList.items[0] && !incidentId) setIncidentId(incList.items[0].id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load coordination assignments.");
+    } finally {
+      setLoading(false);
+    }
+  }, [incidentId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const canCreate = hasPermission("assignments:create");
+  const canUpdateProgress = hasPermission("assignments:update_progress");
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
+      className="space-y-5"
+    >
+      <section className="rounded-[6px] border border-line bg-surface p-5 space-y-2">
+        <h2 className="font-display text-xl font-semibold text-ink">
+          Officer-Approved Dispatch & Assignment Coordination
+        </h2>
+        <p className="text-xs text-ink-muted">
+          Human-in-the-loop rule: assignments require verified incidents and explicit officer
+          approval; ML scores never auto-dispatch teams or equipment.
+        </p>
+        {error && (
+          <div role="alert" className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg">
+            {error}
+          </div>
+        )}
+      </section>
+
+      {canCreate && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!incidentId) return;
+            setError(null);
+            try {
+              await createAssignment({
+                incident_id: incidentId,
+                responder_id: responderId || undefined,
+                resource_ids: selectedResourceIds,
+                priority,
+                operational_notes: notes || undefined,
+              });
+              setNotes("");
+              setSelectedResourceIds([]);
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Assignment creation failed.");
+            }
+          }}
+          className="rounded-[6px] border border-line bg-surface p-5 space-y-3"
+        >
+          <h3 className="text-sm font-semibold text-ink">Create Response Assignment</h3>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="block font-mono text-[10px] text-ink-muted">Verified Incident</label>
+              <select
+                required
+                value={incidentId}
+                onChange={(e) => setIncidentId(e.target.value)}
+                className="mt-1 w-full rounded-[4px] border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink"
+              >
+                {incidents.length === 0 ? (
+                  <option value="">No verified incidents available</option>
+                ) : (
+                  incidents.map((inc) => (
+                    <option key={inc.id} value={inc.id}>
+                      {inc.title} ({inc.severity})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+            <div>
+              <label className="block font-mono text-[10px] text-ink-muted">Responder</label>
+              <select
+                value={responderId}
+                onChange={(e) => setResponderId(e.target.value)}
+                className="mt-1 w-full rounded-[4px] border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink"
+              >
+                <option value="">Unassigned / Team Pool</option>
+                {staff.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.full_name} ({u.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-mono text-[10px] text-ink-muted">Priority</label>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value)}
+                className="mt-1 w-full rounded-[4px] border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink"
+              >
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="moderate">Moderate</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+          </div>
+
+          {resources.length > 0 && (
+            <div>
+              <p className="font-mono text-[10px] text-ink-muted">Attach Available Resources</p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {resources.map((res) => (
+                  <label
+                    key={res.id}
+                    className="inline-flex items-center gap-1.5 rounded-[3px] border border-line bg-surface-raised px-2 py-1 text-xs text-ink"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedResourceIds.includes(res.id)}
+                      onChange={(e) => {
+                        setSelectedResourceIds((prev) =>
+                          e.target.checked ? [...prev, res.id] : prev.filter((id) => id !== res.id)
+                        );
+                      }}
+                    />
+                    {res.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Dispatch brief / staging instructions..."
+              className="flex-1 rounded-[4px] border border-line bg-surface-raised px-2.5 py-1.5 text-xs text-ink"
+            />
+            <button
+              type="submit"
+              disabled={!incidentId}
+              className="min-h-[34px] rounded-[4px] border border-accent bg-accent px-4 text-xs font-medium text-accent-fg disabled:opacity-50"
+            >
+              Approve & Assign
+            </button>
+          </div>
+        </form>
+      )}
+
+      <section className="space-y-3">
+        {loading ? (
+          <div className="h-36 animate-pulse rounded-[6px] border border-line bg-surface" />
+        ) : assignments.length === 0 ? (
+          <div className="rounded-[6px] border border-dashed border-line bg-surface p-6 text-center text-xs text-ink-muted">
+            No responder assignments created yet.
+          </div>
+        ) : (
+          assignments.map((a) => (
+            <div
+              key={a.id}
+              className="rounded-[6px] border border-line bg-surface p-4 space-y-2.5 text-xs"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] uppercase ${severityBadgeClass(a.priority)}`}>
+                      {a.priority}
+                    </span>
+                    <span className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] uppercase ${statusBadgeClass(a.status)}`}>
+                      {a.status}
+                    </span>
+                    <span className="font-mono text-[10px] text-ink-muted">v{a.version}</span>
+                  </div>
+                  <h3 className="mt-1 text-sm font-semibold text-ink">
+                    {a.incident_title ?? a.incident_id}
+                  </h3>
+                  <p className="text-ink-muted">
+                    Responder: {a.responder_name ?? "Team Pool"} · Resources:{" "}
+                    {a.resource_names.length > 0 ? a.resource_names.join(", ") : "None"}
+                  </p>
+                </div>
+                <span className="font-mono text-[10px] text-ink-muted">
+                  Created {formatUtcTimestamp(a.created_at)}
+                </span>
+              </div>
+
+              {a.operational_notes && <p className="text-ink-muted">{a.operational_notes}</p>}
+
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {canUpdateProgress && a.status === "pending" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await acceptAssignment(a.id, { expected_version: a.version });
+                        await load();
+                      }}
+                      className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const reason = window.prompt("Decline reason:");
+                        if (!reason) return;
+                        await declineAssignment(a.id, { reason, expected_version: a.version });
+                        await load();
+                      }}
+                      className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg"
+                    >
+                      Decline
+                    </button>
+                  </>
+                )}
+                {canUpdateProgress && ["accepted", "en_route", "on_scene"].includes(a.status) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const nextMap: Record<string, string> = {
+                        accepted: "en_route",
+                        en_route: "on_scene",
+                        on_scene: "in_progress",
+                      };
+                      await progressAssignment(a.id, {
+                        to_status: nextMap[a.status] ?? "in_progress",
+                        expected_version: a.version,
+                      });
+                      await load();
+                    }}
+                    className="rounded-[3px] border border-info-border bg-info-bg px-2.5 py-1 font-medium text-info-fg"
+                  >
+                    Advance Step
+                  </button>
+                )}
+                {canUpdateProgress &&
+                  ["accepted", "en_route", "on_scene", "in_progress"].includes(a.status) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await completeAssignment(a.id, { expected_version: a.version });
+                        await load();
+                      }}
+                      className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg"
+                    >
+                      Mark Completed (Release Resources)
+                    </button>
+                  )}
+                {canCreate &&
+                  !["completed", "cancelled", "declined"].includes(a.status) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm("Cancel assignment and release allocated resources?")) return;
+                        await cancelAssignment(a.id, {
+                          reason: "Cancelled by officer",
+                          expected_version: a.version,
+                        });
+                        await load();
+                      }}
+                      className="rounded-[3px] border border-line-strong bg-surface-raised px-2.5 py-1 text-ink"
+                    >
+                      Cancel
+                    </button>
+                  )}
+              </div>
+            </div>
+          ))
+        )}
+      </section>
+    </motion.div>
+  );
+}
+

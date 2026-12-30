@@ -80,7 +80,7 @@ def _geojson_expr(geom_col: Any, simplify_m: float = 0.0) -> Any:
         if simplify_m > 0
         else geom_col
     )
-    return func.ST_AsGeoJSON(func.ST_Transform(target, 4326))
+    return func.ST_AsGeoJSON(func.ST_Transform(target, 4326), 6)
 
 
 def _to_source_summary(src: DataSource) -> DataSourceSummary:
@@ -285,35 +285,46 @@ def _to_decision_summary(
 def list_locality_features(
     session: Session, locality_id: int
 ) -> list[LocalityFeatureItem]:
-    loc = session.get(Locality, locality_id)
-    if loc is None:
+    loc_exists = session.scalar(select(Locality.id).where(Locality.id == locality_id))
+    if loc_exists is None:
         raise HTTPException(status_code=404, detail=f"Locality {locality_id} not found")
 
+    ranked = (
+        select(
+            LocalityFeature.id.label("lf_id"),
+            func.row_number()
+            .over(
+                partition_by=LocalityFeature.feature_name,
+                order_by=(
+                    LocalityFeature.processing_timestamp.desc(),
+                    LocalityFeature.id.desc(),
+                ),
+            )
+            .label("rn"),
+        )
+        .where(LocalityFeature.locality_id == locality_id)
+        .subquery()
+    )
     rows = session.scalars(
         select(LocalityFeature)
-        .where(LocalityFeature.locality_id == locality_id)
-        .order_by(LocalityFeature.processing_timestamp.desc(), LocalityFeature.feature_name)
+        .join(ranked, LocalityFeature.id == ranked.c.lf_id)
+        .where(ranked.c.rn == 1)
+        .order_by(LocalityFeature.feature_name)
     ).all()
-    seen: set[str] = set()
-    items: list[LocalityFeatureItem] = []
-    for row in rows:
-        if row.feature_name in seen:
-            continue
-        seen.add(row.feature_name)
-        items.append(
-            LocalityFeatureItem(
-                feature_name=row.feature_name,
-                feature_value=row.feature_value,
-                unit=row.unit,
-                source_dataset=row.source_dataset,
-                source_id=row.source_id,
-                processing_timestamp=row.processing_timestamp,
-                processing_version=row.processing_version,
-                validity_status=row.validity_status,
-                metadata_json=row.metadata_json or {},
-            )
+    return [
+        LocalityFeatureItem(
+            feature_name=row.feature_name,
+            feature_value=row.feature_value if row.feature_value is not None else 0.0,
+            unit=row.unit,
+            source_dataset=row.source_dataset,
+            source_id=row.source_id,
+            processing_timestamp=row.processing_timestamp,
+            processing_version=row.processing_version,
+            validity_status=row.validity_status,
+            metadata_json=row.metadata_json or {},
         )
-    return items
+        for row in rows
+    ]
 
 
 def get_locality_detail(session: Session, locality_id: int) -> LocalityDetailResponse:
@@ -563,29 +574,26 @@ def list_data_sources(session: Session) -> list[DataSourceSummary]:
 
 
 def list_rasters(session: Session) -> list[RasterDatasetSummary]:
-    rasters = session.execute(
-        select(RasterDataset).order_by(RasterDataset.id)
-    ).scalars()
-    result: list[RasterDatasetSummary] = []
-    for item in rasters:
-        src = session.get(DataSource, item.source_id)
-        if src is None:
-            continue
-        result.append(
-            RasterDatasetSummary(
-                id=item.id,
-                dataset_kind=item.dataset_kind,
-                tile_id=item.tile_id,
-                raw_file_path=item.raw_file_path,
-                processed_file_path=item.processed_file_path,
-                source_crs=item.source_crs,
-                target_crs=item.target_crs,
-                resolution_m=item.resolution_m,
-                nodata_value=item.nodata_value,
-                acquisition_date=item.acquisition_date,
-                processing_history=item.processing_history,
-                bounds_4326=item.bounds_4326,
-                source=_to_source_summary(src),
-            )
+    rows = session.execute(
+        select(RasterDataset, DataSource)
+        .join(DataSource, RasterDataset.source_id == DataSource.id)
+        .order_by(RasterDataset.id)
+    ).all()
+    return [
+        RasterDatasetSummary(
+            id=row.RasterDataset.id,
+            dataset_kind=row.RasterDataset.dataset_kind,
+            tile_id=row.RasterDataset.tile_id,
+            raw_file_path=row.RasterDataset.raw_file_path,
+            processed_file_path=row.RasterDataset.processed_file_path,
+            source_crs=row.RasterDataset.source_crs,
+            target_crs=row.RasterDataset.target_crs,
+            resolution_m=row.RasterDataset.resolution_m,
+            nodata_value=row.RasterDataset.nodata_value,
+            acquisition_date=row.RasterDataset.acquisition_date,
+            processing_history=row.RasterDataset.processing_history,
+            bounds_4326=row.RasterDataset.bounds_4326,
+            source=_to_source_summary(row.DataSource),
         )
-    return result
+        for row in rows
+    ]

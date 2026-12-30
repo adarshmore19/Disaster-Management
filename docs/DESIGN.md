@@ -1,847 +1,539 @@
-# Universal Hackathon Design System
-
-## DESIGN.md · Product-specific visual identity, editorial warmth, and purposeful motion
-
-> **Purpose:** This document is the mandatory design and frontend
-> quality standard for every hackathon project in this repository.
->
-> **North star:** Build interfaces that feel deliberately art-directed,
-> trustworthy, useful, and memorable. Never ship a generic AI-generated
-> template.
->
-> **Core visual philosophy:** Warm editorial + modern product design.
->
-> **Important:** This is a shared design philosophy, not a shared visual
-> template. Every project must develop a visual identity that fits its
-> own domain, users, context, and product personality.
-
-------------------------------------------------------------------------
-
-## 1. Non-negotiable operating rules
-
-1.  **Understand before designing.** Inspect the project, its purpose,
-    users, workflows, existing implementation, constraints, and assets
-    before proposing a visual direction.
-2.  **Propose before implementing.** Present 2--3 genuinely distinct
-    visual directions. Explain the rationale and trade-offs for each.
-3.  **Wait for explicit approval.** Do not implement UI, change styles,
-    install design dependencies, or generate a large batch of components
-    until the user selects a direction and approves the design
-    decisions.
-4.  **Ask design questions together.** Collect all important unresolved
-    design decisions in one concise consultation, rather than
-    interrupting implementation with a drip-feed of questions.
-5.  **Ask about cursor behavior for every project.** Do not assume
-    custom cursor behavior. Present sensible options and wait for the
-    user's choice.
-6.  **Adapt strongly to the domain.** Healthcare, disaster response,
-    cybersecurity, education, finance, agriculture, developer tools, and
-    consumer products must not all look like the same dashboard with a
-    different accent color.
-7.  **Use motion with intent.** High-quality animation is welcome when
-    it improves comprehension, feedback, hierarchy, or delight.
-    Decorative motion must never obstruct the task.
-8.  **Respect the existing stack.** Inspect the repository and use its
-    framework, conventions, and dependencies unless a change is
-    justified and approved.
-9.  **Preserve working behavior.** Visual work must not silently break
-    routes, forms, data flows, authentication, permissions, or existing
-    functionality.
-10. **Verify the result.** Run the available checks and inspect the
-    actual rendered experience at relevant screen sizes before calling
-    the work complete.
-
-If a requirement is ambiguous and materially affects the design, ask. Do
-not invent product facts, user data, metrics, testimonials,
-capabilities, or workflows to make a screen look populated.
-
-------------------------------------------------------------------------
-
-## 2. Design philosophy
-
-### 2.1 Warm editorial + modern product design
-
-The shared design sensibility should combine:
-
--   **Editorial clarity:** intentional typography, strong hierarchy,
-    considered composition, readable line lengths, and confident use of
-    whitespace.
--   **Product precision:** clear navigation, predictable controls,
-    useful states, understandable data, and efficient workflows.
--   **Material warmth:** tactile but restrained surfaces, nuanced
-    neutrals, subtle borders, and carefully controlled depth.
--   **Domain character:** visual details that communicate the product's
-    actual purpose and audience.
--   **Craft:** consistent alignment, deliberate spacing, polished
-    interactions, and attention to empty, loading, error, and success
-    states.
-
-The interface should feel designed, not assembled from a pile of default
-components.
-
-### 2.2 What this philosophy does not mean
-
-It does not mean every project must use: - Beige backgrounds
-everywhere. - Forest-green accents everywhere. - Serif headings
-everywhere. - The same sidebar, hero, cards, or dashboard arrangement. -
-The same illustration style or icon family. - The same component shapes
-or density.
-
-Warmth is a design principle, not a mandate to make every product look
-like a boutique wellness brand.
-
-### 2.3 Product personality takes priority
-
-The selected visual direction must reflect: - The people using the
-product. - The urgency and emotional context of the task. - The
-environment in which it is used (desktop, mobile, outdoors, low
-bandwidth, bright light, etc.). - The amount and complexity of
-information. - The level of trust, precision, speed, or reassurance
-required.
-
-A calm healthcare workflow and a high-alert incident response console
-need different visual rhythms, even if both are polished.
-
-------------------------------------------------------------------------
-
-## 3. Mandatory project discovery
-
-Before proposing directions, inspect what is available and establish:
-
-### Product understanding
-
--   What problem does the product solve?
--   Who are its primary and secondary users?
--   What is the main task users need to complete?
--   What are the most important user journeys?
--   What makes this project different from alternatives?
--   What should users feel: confidence, urgency, calm, control,
-    curiosity, focus, or something else?
-
-### Technical understanding
-
--   Existing framework, routing, styling approach, and component
-    library.
--   Existing design tokens, fonts, icons, images, and reusable
-    components.
--   Current pages and responsive behavior.
--   Data sources, API contracts, authentication, roles, and permissions.
--   Existing accessibility or performance constraints.
--   Any repository-specific instructions.
-
-### Domain understanding
-
-Identify domain-specific conventions and risks. Examples:
-
-  -----------------------------------------------------------------------
-  Domain                              Design implications
-  ----------------------------------- -----------------------------------
-  Healthcare / elder care             Readability, reassurance,
-                                      accessible controls, clear status,
-                                      low cognitive load
-
-  Disaster management                 Situational awareness, map and
-                                      timeline clarity, urgency
-                                      hierarchy, resilient low-bandwidth
-                                      layouts
-
-  Cybersecurity                       Dense but legible information,
-                                      severity semantics, evidence,
-                                      traceability, precise filtering
-
-  Developer tools                     Information density, keyboard
-                                      efficiency, code readability,
-                                      command feedback
-
-  Education                           Clear progression, comprehension,
-                                      approachable navigation, useful
-                                      feedback
-
-  Finance                             Trust, numerical accuracy,
-                                      transparent explanations,
-                                      restrained emphasis
-
-  Agriculture / field tools           Outdoor readability, touch targets,
-                                      offline and connectivity states,
-                                      practical language
-
-  Consumer products                   Strong product storytelling, simple
-                                      discovery, confidence, clear
-                                      conversion paths
-  -----------------------------------------------------------------------
-
-These are starting considerations, not rigid visual recipes.
-
-------------------------------------------------------------------------
-
-## 4. Mandatory visual-direction proposal
-
-After discovery and before implementation, propose **2--3 distinct
-directions**.
-
-Do not present three near-identical palettes with different names. Each
-direction must have a meaningfully different visual concept.
-
-For every direction, include:
-
-1.  **Name and concept** --- a memorable short name and one-sentence
-    design thesis.
-2.  **Why it fits** --- connection to the product, audience, and
-    context.
-3.  **Visual language** --- editorial, technical, organic,
-    architectural, cinematic, utilitarian, expressive, or another
-    justified approach.
-4.  **Color strategy** --- light and dark surfaces, text, borders,
-    primary accent, semantic colors, and domain-specific accents.
-5.  **Typography** --- proposed display, body, and data/code typography
-    roles; explain the hierarchy.
-6.  **Layout strategy** --- how navigation, content, data, and primary
-    actions are composed.
-7.  **Component character** --- shape language, surface treatment,
-    borders, shadows, density, and interaction style.
-8.  **Motion direction** --- signature transitions and interaction
-    feedback, with reduced-motion behavior.
-9.  **Reference points** --- relevant products, design movements, or
-    visual references when useful. Never imply a reference was inspected
-    if it was not.
-10. **Trade-offs** --- what this direction does well and what it may
-    sacrifice.
-
-Then recommend one direction with a clear reason, but let the user
-choose.
-
-### Approval gate
-
-The proposal must end with a direct request for the user to: - Select
-one direction, or request a hybrid. - Approve or adjust the
-recommendation. - Answer the unresolved design questions.
-
-**No implementation before explicit approval.**
-
-If the user requests changes to the proposal, revise the direction
-first. Do not interpret silence, a vague reaction, or a request to "make
-it good" as approval.
-
-------------------------------------------------------------------------
-
-## 5. Design consultation: ask before implementation
-
-Ask all material design questions in one concise consultation. Do not
-ask questions whose answers are already established by this document or
-the repository.
-
-At minimum, resolve:
-
-### Required per-project decisions
-
--   Which visual direction is selected?
--   Should the interface prioritize desktop, mobile, or both equally?
--   What is the primary user journey and primary action?
--   Are there existing brand assets, logos, fonts, or colors that must
-    be retained?
--   What level of information density suits the users?
--   Are there domain-specific accessibility, trust, safety, or
-    operational requirements?
--   What should the cursor behavior be for this project?
-
-### Cursor behavior: ask every project
-
-Offer relevant choices, adapting the list to the product: - **Native
-cursor:** retain the operating system cursor. - **Subtle custom
-cursor:** small branded treatment, only where it improves the
-experience. - **Context-aware cursor:** changes on interactive or
-draggable elements, with clear affordances. - **Expressive cursor:** a
-more distinctive cursor treatment for an experience where it supports
-the concept.
-
-Default recommendation: native cursor or subtle context-aware feedback.
-Never hide the native cursor without a strong reason. Never use custom
-cursor behavior that harms touch, accessibility, precision, or
-usability. Touch devices must not depend on hover or custom cursors.
-
-### Do not over-question
-
-Use repository evidence and reasonable design judgment for minor
-details. Ask only when the answer changes the product experience
-materially. Group related questions and make it easy to answer
-partially.
-
-------------------------------------------------------------------------
-
-## 6. Color system
-
-### 6.1 Shared foundation
-
-The default light theme should be warm and cream-based rather than stark
-white. The default dark theme should be deep, comfortable, and carefully
-layered rather than pure black with neon accents.
-
-Suggested starting values:
-
-#### Light theme
-
-  Token                   Starting value   Purpose
-  ----------------------- ---------------- ----------------------------------------
-  `--background`          `#F5F1E8`        Warm page background
-  `--surface`             `#FBF9F4`        Primary surface
-  `--surface-raised`      `#FFFFFF`        Raised surface where needed
-  `--surface-muted`       `#EDE7DC`        Secondary surface
-  `--foreground`          `#242923`        Primary text
-  `--foreground-muted`    `#656B62`        Secondary text
-  `--border`              `#DED8CC`        Subtle borders
-  `--accent`              `#354B3D`        Initial accent only; adapt per project
-  `--accent-foreground`   `#FFFFFF`        Text on accent
-  `--focus`               `#426D91`        Visible keyboard focus
-
-#### Dark theme
-
-  Token                   Starting value   Purpose
-  ----------------------- ---------------- ----------------------------------------
-  `--background`          `#171A18`        Main background
-  `--surface`             `#202622`        Primary surface
-  `--surface-raised`      `#292F2A`        Raised surface
-  `--surface-muted`       `#252B26`        Secondary surface
-  `--foreground`          `#F0EEE6`        Primary text
-  `--foreground-muted`    `#B2B8AE`        Secondary text
-  `--border`              `#394139`        Subtle borders
-  `--accent`              `#A9BFAE`        Initial accent only; adapt per project
-  `--accent-foreground`   `#172019`        Text on accent
-  `--focus`               `#A9CBE8`        Visible keyboard focus
-
-These values are a starting palette, not a requirement to use the same
-accent in every project. Validate contrast and adjust colors for the
-chosen direction.
-
-### 6.2 Domain-specific accents
-
-Choose accents based on the product's purpose and visual concept. Use a
-restrained primary accent and a small, consistent supporting palette.
-
-Do not communicate status through color alone. Pair color with text,
-icons, shape, or another meaningful cue.
-
-### 6.3 Semantic colors
-
-Define consistent tokens for: - Success - Warning - Error / critical -
-Informational - Neutral - Disabled
-
-Semantic colors must remain distinguishable in both themes and must not
-be repurposed casually for decoration.
-
-### 6.4 Theme behavior
-
-Every project must support: - Light theme. - Dark theme. - System
-preference detection. - Manual theme switching. - Persistence of the
-user's explicit choice using the project's existing appropriate
-mechanism. - A sensible initial theme before hydration, avoiding a
-visible flash where technically possible.
-
-System preference should apply when the user has not explicitly chosen a
-theme. A manual selection takes precedence. If the user returns to
-"System," resume following the operating system preference.
-
-Use semantic design tokens. Do not scatter hard-coded theme colors
-through components.
-
-------------------------------------------------------------------------
-
-## 7. Typography
-
-Typography is a major part of the visual identity. Choose typefaces for
-the product's personality and readability, not because they are
-fashionable.
-
-Define clear roles: - **Display:** landing-page headlines and major
-editorial moments. - **Heading:** page and section hierarchy. -
-**Body:** readable long-form and interface text. - **UI:** controls,
-navigation, labels, and compact interface copy. - **Data / code:**
-tabular figures, identifiers, logs, and code where appropriate.
-
-Rules: - Use a deliberate type scale and consistent weights. - Keep body
-text comfortably readable. - Avoid excessively thin weights for
-functional text. - Use tabular numerals for aligned metrics and
-financial values where useful. - Use serif typography only when it
-strengthens the selected direction. - Avoid using too many font families
-or weights. - Load fonts efficiently and provide sensible system
-fallbacks. - Never use typography as a substitute for clear information
-architecture.
-
-------------------------------------------------------------------------
-
-## 8. Layout, spacing, and composition
-
-### 8.1 Composition
-
--   Establish a clear content hierarchy on every screen.
--   Use whitespace to group information and create rhythm.
--   Prefer intentional asymmetry or editorial composition when it serves
-    the content.
--   Avoid making every section a uniform grid of identical cards.
--   Use full-width sections, split layouts, tables, timelines, maps,
-    lists, and focused panels when they suit the task.
--   Keep primary actions visually obvious and secondary actions quieter.
--   Avoid unnecessary containers around content that can stand on its
-    own.
-
-### 8.2 Spacing
-
-Use a consistent spacing scale based on a 4px or 8px rhythm. Define
-tokens and apply them consistently.
-
-Avoid: - Arbitrary one-off spacing values without reason. - Crowded
-controls. - Huge empty gaps that do not support hierarchy. - Different
-spacing rules on visually related components.
-
-### 8.3 Shape language
-
-Choose a coherent radius system for the project. Not everything needs to
-be pill-shaped or heavily rounded.
-
-Use shape to communicate hierarchy: - Smaller radii for compact
-controls. - Moderate radii for common surfaces. - Larger radii only for
-selected prominent elements.
-
-Borders should be subtle but visible where they clarify structure.
-Shadows should establish meaningful depth, not decorate every element.
-
-### 8.4 Responsive behavior
-
-Design for actual content and workflows at: - Small mobile. - Large
-mobile. - Tablet. - Laptop. - Large desktop.
-
-Do not merely shrink desktop layouts. Reconsider navigation, information
-density, tables, charts, dialogs, and action placement for smaller
-screens.
-
-------------------------------------------------------------------------
-
-## 9. Component design standards
-
-Build a coherent component system appropriate to the project's
-complexity.
-
-Common components may include: - Buttons and icon buttons. - Inputs,
-selects, checkboxes, radios, and text areas. - Navigation and
-breadcrumbs. - Dialogs, drawers, popovers, and tooltips. - Tabs and
-segmented controls. - Tables, lists, filters, and pagination. - Cards
-and information panels. - Alerts, badges, and status indicators. -
-Charts, maps, timelines, and domain-specific visualizations. - Empty,
-loading, error, and success states.
-
-### Component rules
-
--   Establish primary, secondary, tertiary, destructive, and disabled
-    variants where needed.
--   Provide hover, focus, active, pressed, loading, disabled, success,
-    and error states as appropriate.
--   Use consistent icon sizing and stroke weight.
--   Use a single coherent icon family unless there is a clear reason not
-    to.
--   Do not use emoji as a replacement for interface icons.
--   Ensure labels and accessible names exist for icon-only controls.
--   Make clickable areas large enough for touch.
--   Avoid building a component abstraction for a one-off element unless
-    reuse or consistency justifies it.
--   Customize component-library defaults to match the approved
-    direction.
--   Do not create visual inconsistency just to make every component look
-    unique.
-
-### Cards are not the default answer
-
-Use cards when grouping, separation, or scanning benefits from them. Do
-not wrap every paragraph, statistic, button, and heading in its own
-card. Use typography, spacing, dividers, tables, and open layouts where
-those are clearer.
-
-------------------------------------------------------------------------
-
-## 10. Purposeful high-quality motion
-
-The desired motion level is **high, but purposeful**. Motion should make
-the product feel responsive and carefully crafted, not slow or noisy.
-
-### 10.1 Motion principles
-
-Use animation to: - Explain spatial or hierarchical relationships. -
-Confirm an action. - Show progress or state changes. - Guide attention
-to meaningful new information. - Make navigation and transitions feel
-coherent. - Add a distinctive, restrained signature to the product.
-
-Do not animate merely because an element exists.
-
-### 10.2 Motion catalogue
-
-Select only the patterns that fit the product:
-
-  -----------------------------------------------------------------------
-  Pattern                             Appropriate use
-  ----------------------------------- -----------------------------------
-  Page entrance                       Short, restrained introduction to a
-                                      new screen
-
-  Staggered reveal                    A meaningful sequence of related
-                                      content
-
-  Shared-element transition           Preserving context between views
-
-  Hover feedback                      Clear response to interactive
-                                      elements
-
-  Press feedback                      Tactile response to buttons and
-                                      controls
-
-  Expand / collapse                   Accordions, detail panels, and
-                                      progressive disclosure
-
-  Dialog transition                   Clear entrance and exit without
-                                      disorienting movement
-
-  Chart transition                    Helping users understand a data
-                                      update
-
-  Loading motion                      Communicating real work in progress
-
-  Success feedback                    Confirming a completed action
-
-  Drag / reorder feedback             Showing position and drop targets
-
-  Scroll-linked motion                Rarely, when it improves narrative
-                                      or orientation
-  -----------------------------------------------------------------------
-
-### 10.3 Timing and easing
-
-Use a small motion system rather than arbitrary durations: -
-Micro-interactions: approximately 100--180ms. - Standard transitions:
-approximately 180--280ms. - Larger transitions: approximately
-280--450ms. - Longer sequences only when the experience genuinely
-requires them.
-
-Use easing that feels natural and consistent. Avoid excessive bounce,
-elastic movement, or dramatic overshoot in serious or operational
-products.
-
-### 10.4 Performance and accessibility
-
--   Animate transform and opacity where possible.
--   Avoid expensive layout-triggering animation on large regions.
--   Keep interaction feedback immediate.
--   Do not delay navigation or important actions for decorative
-    sequences.
--   Respect `prefers-reduced-motion`.
--   Provide reduced-motion alternatives for essential state changes.
--   Avoid flashing, rapid pulsing, parallax overload, and continuous
-    ambient movement that distracts from work.
--   Test on lower-powered mobile devices.
-
-High motion quality means considered motion, not maximum motion
-quantity.
-
-------------------------------------------------------------------------
-
-## 11. Imagery, illustration, icons, and data visualization
-
-### Imagery
-
--   Use imagery that belongs to the product and supports its message.
--   Prefer genuine product screenshots, relevant photography, purposeful
-    diagrams, or custom illustrations.
--   Maintain consistent art direction and image treatment.
--   Use intentional aspect ratios and crops.
--   Provide meaningful alternative text when an image conveys
-    information.
--   Do not use random stock imagery to fill empty space.
--   Do not fabricate partner logos, endorsements, customers, or
-    real-world evidence.
-
-### Illustration
-
--   Illustrations should explain, orient, or create a deliberate
-    emotional tone.
--   Keep illustration style consistent.
--   Avoid generic AI-generated abstract blobs and meaningless 3D
-    objects.
--   Do not let decoration compete with primary tasks.
-
-### Icons
-
--   Use a consistent icon library and visual weight.
--   Prefer recognizable icons with labels where ambiguity is possible.
--   Avoid mixing filled, outlined, emoji, and unrelated icon styles.
--   Never use an icon alone when the action or meaning is unclear.
-
-### Charts and maps
-
--   Match the visualization to the question the data answers.
--   Label units, axes, time ranges, and legends.
--   Use honest scales and accurate values.
--   Provide useful empty and unavailable-data states.
--   Do not invent metrics or populate charts with fake values and
-    present them as real.
--   Distinguish sample/demo data explicitly.
--   Ensure important information is available in a non-visual form where
-    practical.
-
-------------------------------------------------------------------------
-
-## 12. Content and interface writing
-
+DESIGN.md
+Universal Product Design System for Hackathon Projects
+Design thesis: Warm editorial character, modern product precision, and unmistakable domain identity.
+
+This document is a design constitution, not a visual template. Every project must feel like a thoughtfully art-directed product with its own personality. The goal is not merely to make interfaces clean. The goal is to make them distinctive, layered, expressive, usable, and technically credible.
+
+Default ambition: More considered than a template, more expressive than a plain dashboard, and more usable than a Dribbble concept.
+
+0. The non-negotiable design contract
+This file governs how design work is proposed, approved, implemented, and evaluated.
+1. Understand the product before designing it. Inspect the repository, product purpose, users, workflows, data, technical constraints, and existing assets.
+2. Propose 2–3 genuinely different visual directions. Do not offer the same layout with three different accent colors.
+3. Show the visual idea, not just describe adjectives. Each direction must include a palette, typography, layout concept, visual motifs, component character, motion language, and a screen-level composition.
+4. Wait for explicit approval. Do not implement the visual system, modify existing UI, install design dependencies, or generate pages before the user chooses or approves a direction.
+5. Ask all material design questions together. Do not drip-feed questions throughout implementation.
+6. Ask about cursor behavior for every project. Never assume custom cursor behavior.
+7. Adapt strongly to the domain. Healthcare, disaster response, cybersecurity, developer tools, education, agriculture, and consumer products must not look like the same SaaS dashboard wearing different colors.
+8. Aim for visual richness, not visual noise. A page should have a deliberate composition, focal point, depth, texture, and visual rhythm. Do not confuse minimalism with emptiness.
+9. Use high but purposeful motion. Motion should support hierarchy, feedback, continuity, storytelling, or delight.
+10. Preserve product functionality. Do not sacrifice real workflows, accessibility, performance, or responsive behavior for visual effects.
+11. Inspect the actual rendered result. A design is not complete because the code compiles.
+If the user asks for a visual change, treat that as permission to revise the proposal or approved direction, not as blanket permission to redesign unrelated screens.
+1. The visual ambition
+1.1 The target feeling
+The shared design philosophy is Warm Editorial × Modern Product × Art-Directed Depth.
+
+The visual language should combine:
+- Editorial confidence: expressive typography, deliberate hierarchy, strong composition, asymmetric layouts, and considered whitespace.
+- Modern product craft: precise controls, strong interaction states, useful data layouts, and predictable workflows.
+- Material richness: layered surfaces, tactile details, subtle texture, controlled lighting, tonal contrast, and dimensionality.
+- Visual storytelling: custom diagrams, maps, illustrations, photography, data visualizations, and product-specific motifs.
+- Domain character: visual choices that make the product feel native to its problem space.
+- Motion with personality: responsive interactions, meaningful transitions, and occasional signature moments.
+The result should not feel sterile, generic, or like a starter template with a new logo.
+1.2 Do not overcorrect into bland minimalism
+The following are not acceptable as a complete design strategy:
+- A plain cream background, a centered heading, and a row of three cards.
+- A generic sidebar, topbar, and grid of identical statistic cards on every project.
+- A single accent color doing all the visual work.
+- Default typography with slightly larger font sizes.
+- Empty space used as a substitute for composition.
+- A page made entirely of white surfaces with thin gray borders.
+- A dashboard that contains no distinctive visual anchor.
+- A hero section that is just a heading, paragraph, and two buttons.
+- A generic abstract gradient or floating orb used to make the page appear designed.
+Minimal can be beautiful. Minimal must not mean unfinished.
+1.3 Visual richness checklist
+Every major screen should intentionally use several of these techniques, selected for the product:
+- A clear visual focal point.
+- Strong scale contrast in typography.
+- A distinctive layout composition.
+- At least one project-specific visual motif.
+- Layered surface hierarchy.
+- Deliberate use of light, shadow, borders, or tonal contrast.
+- A purposeful graphic, diagram, visualization, map, or image.
+- A clear rhythm between dense and quiet sections.
+- Carefully designed micro-interactions.
+- A memorable detail that belongs to this product.
+Do not force every technique onto every screen. Use them to make the experience feel composed rather than decorated.
+2. Design principles
+2.1 Warmth is a foundation, not a palette prison
+The default light theme uses warm cream and nuanced neutrals rather than stark white. The dark theme uses layered charcoal and carefully selected tonal surfaces rather than pure black with random neon.
+
+However:
+- The domain may require a different accent palette.
+- The approved visual direction may use strong color fields, dark editorial surfaces, muted earth tones, or high-contrast technical colors.
+- Cream should not dominate every screen if it harms the product's purpose.
+- Forest green is not a mandatory brand color.
+- Serif typography is not mandatory.
+- Glassmorphism is not mandatory.
+The shared quality is warmth, intentionality, and material care, not identical colors.
+2.2 One product, one recognizable visual world
+Every project needs a coherent visual vocabulary:
+- A color story.
+- A typography system.
+- A shape language.
+- A surface and depth language.
+- A layout grammar.
+- A graphic or illustration language.
+- A motion signature.
+- A set of interaction conventions.
+These choices must reinforce one another. Do not combine unrelated visual trends just because each looks attractive in isolation.
+2.3 Design for the real context
+Ask:
+- Is the user under pressure or exploring?
+- Is the product used for seconds or hours?
+- Is information sparse or dense?
+- Is the user a specialist or a first-time visitor?
+- Is the interface used on a phone, desktop, tablet, or outdoors?
+- Does it need to work with weak connectivity?
+- Is trust, speed, precision, reassurance, or discovery the dominant need?
+A calm elder-care experience and an emergency operations console should have different visual rhythms, density, and contrast.
+3. Mandatory discovery before visual proposals
+Before proposing directions, inspect the repository and establish:
+Product discovery
+- Product purpose and problem statement.
+- Primary and secondary audiences.
+- Main user journeys and highest-value actions.
+- Core differentiator.
+- Product maturity: prototype, hackathon demo, MVP, or production.
+- Emotional context and trust requirements.
+- Content and data that must be represented accurately.
+Technical discovery
+- Framework, routing, styling system, and component library.
+- Existing tokens, fonts, icons, illustrations, and imagery.
+- Current screens and responsive behavior.
+- API contracts, data models, authentication, roles, and permissions.
+- Existing tests, build commands, and performance constraints.
+- Repository instructions and conventions.
+Domain discovery
+Identify domain-specific conventions, risks, and visual opportunities. These examples are prompts, not templates:
+Domain	Important design considerations
+Healthcare / elder care	Legibility, reassurance, plain language, accessible controls, calm hierarchy
+Disaster management	Situational awareness, maps, timelines, alert hierarchy, field usability, offline states
+Cybersecurity / DevSecOps	Evidence, severity, traceability, dense but readable data, precise filtering
+Developer tools	Keyboard efficiency, code readability, high information density, fast feedback
+Education	Progression, comprehension, motivation, approachable navigation
+Finance	Trust, numerical accuracy, transparency, restrained emphasis
+Agriculture / field tools	Outdoor contrast, touch targets, connectivity states, practical language
+Consumer products	Product storytelling, discovery, confidence, clear conversion paths
+Do not invent users, capabilities, metrics, partners, testimonials, or workflows.
+4. Mandatory visual direction workshop
+After discovery and before implementation, propose 2–3 distinct directions.
+
+Each direction must differ in more than color. Change the visual concept, composition, typography, shape language, imagery, and motion approach.
+
+For each direction, include:
+1. Name and thesis: a memorable name and one-sentence concept.
+2. Product fit: why it suits the users, domain, and context.
+3. Art direction: editorial, architectural, organic, cinematic, technical, utilitarian, expressive, or another justified approach.
+4. Color story: light and dark palettes, dominant surfaces, text, accents, semantic colors, and where strong color appears.
+5. Typography: display, heading, body, UI, and data/code roles.
+6. Composition: a rough description or text wireframe of the landing page and a key application screen.
+7. Visual motifs: custom graphic language, patterns, illustration, diagrams, map treatment, or imagery.
+8. Surface and depth: layering, borders, shadows, texture, translucency, and contrast.
+9. Component character: buttons, navigation, inputs, panels, tables, cards, and data displays.
+10. Motion language: transitions, micro-interactions, signature animation, and reduced-motion behavior.
+11. Trade-offs: strengths, risks, and usability considerations.
+The proposals must be visually concrete
+Do not say only:
+- "Modern and clean."
+- "Minimal and premium."
+- "Beautiful dashboard."
+- "Sleek with gradients."
+Instead describe what the user will actually see. Example:
+Field Atlas: A warm, map-led operations interface. A deep ink-green navigation rail anchors a pale topographic canvas. A large live map occupies the visual center, while a narrow incident timeline and a high-contrast alert strip create a clear operational hierarchy. Condensed technical labels pair with a highly readable sans-serif. Contour-line motifs and restrained terrain textures provide identity without reducing map legibility.
+
+That is a direction. "Green dashboard with cards" is not.
+Approval gate
+Recommend one direction and explain why, but let the user choose or request a hybrid.
+
+End with a clear approval request. Stop and wait.
+
+No implementation, styling changes, component generation, dependency installation, or page redesign before explicit approval.
+5. Design consultation and cursor choice
+Ask all material questions in one concise consultation. Do not ask for information already available in the repository or established by this document.
+
+Resolve:
+- Selected visual direction or hybrid.
+- Primary device priority: desktop, mobile, or equally important.
+- Main user journey and primary action.
+- Existing brand assets, colors, or typography that must remain.
+- Desired information density.
+- Domain-specific accessibility, trust, safety, or operational needs.
+- Cursor behavior.
+- Any visual references the user wants to preserve or avoid.
+Cursor behavior: mandatory for every project
+Offer options appropriate to the product:
+1. Native: operating-system cursor, with polished hover and focus feedback.
+2. Subtle branded: a small, restrained custom treatment where it adds value.
+3. Context-aware: clear cursor changes for links, draggable areas, selection, and interactive objects.
+4. Expressive: a distinctive cursor concept for creative or immersive experiences.
+Default recommendation: native or context-aware. Never hide the native cursor without a strong reason. Never compromise precision, accessibility, touch behavior, or usability. Mobile must not depend on hover.
+
+Ask once per project, even if the same choice was made for another project.
+6. Color architecture
+6.1 Starting palette: light
+Token	Starting value	Use
+--background	#F5F1E8	Warm page canvas
+--surface	#FBF9F4	Main content surface
+--surface-raised	#FFFFFF	Elevated elements where appropriate
+--surface-muted	#EAE4D9	Secondary regions
+--foreground	#242923	Main text
+--foreground-muted	#656B62	Supporting text
+--border	#DCD5C9	Structure and separation
+--accent	#354B3D	Initial accent, adapt per project
+--accent-strong	#24372D	Strong emphasis
+--focus	#426D91	Keyboard focus
+6.2 Starting palette: dark
+Token	Starting value	Use
+--background	#171A18	Main canvas
+--surface	#202622	Main surface
+--surface-raised	#2A312B	Elevated surface
+--surface-muted	#252C27	Secondary region
+--foreground	#F0EEE6	Main text
+--foreground-muted	#B2B8AE	Supporting text
+--border	#3A443B	Structure and separation
+--accent	#A9BFAE	Initial accent, adapt per project
+--accent-strong	#C2D2C4	Strong emphasis
+--focus	#A9CBE8	Keyboard focus
+These are starting tokens only. Each project must tune its own palette to the approved direction and validate contrast.
+6.3 Color should have roles
+Define:
+- Canvas and surface colors.
+- Primary and secondary text.
+- Borders and separators.
+- Brand accent and supporting accents.
+- Interactive states.
+- Semantic success, warning, danger, info, neutral, and disabled colors.
+- Data visualization colors when needed.
+Use color to establish hierarchy, not to decorate every component. Do not use semantic colors as random accents. Never communicate status through color alone.
+6.4 Theme behavior
+Every project must support:
+- Light.
+- Dark.
+- System preference.
+- Manual switching.
+- Persistence of the user's explicit choice.
+- System mode when no explicit preference is set.
+- A no-flash initial render where technically practical.
+A manual choice takes precedence over system preference. Choosing System restores OS preference tracking.
+
+Use semantic tokens throughout. Do not scatter hard-coded colors across components.
+7. Typography and editorial hierarchy
+Typography must contribute visibly to the project's personality.
+
+Define roles:
+- Display: expressive headlines and major editorial moments.
+- Heading: page and section structure.
+- Body: readable content.
+- UI: labels, controls, navigation, metadata.
+- Data / code: metrics, identifiers, logs, and code.
+Rules:
+- Use a deliberate scale with clear size and weight contrast.
+- Combine typefaces only when the pairing has a clear purpose.
+- A display serif may add warmth; a technical grotesk may add precision; a condensed face may support operational data. Choose intentionally.
+- Use variable fonts where practical.
+- Use tabular numerals for aligned metrics.
+- Keep functional text readable and avoid ultra-light weights.
+- Control line length and paragraph width.
+- Avoid defaulting to the same popular font pairing in every project.
+- Load fonts efficiently and provide fallback stacks.
+Major headings should have character, but never at the expense of clarity.
+8. Layout and composition system
+8.1 Every screen needs a composition
+Do not automatically use a centered max-width column or a three-card row.
+
+Choose a layout grammar based on the content:
+- Editorial split.
+- Asymmetric grid.
+- Full-bleed visual with anchored content.
+- Map- or canvas-led workspace.
+- Dense operational console.
+- Story-led scrolling narrative.
+- Modular workspace.
+- Timeline or process-led interface.
+- Focused single-task flow.
+- Data-first analytical layout.
+Mix layout patterns within a product where appropriate. Consistency comes from shared tokens and visual language, not identical page structures.
+8.2 Establish visual hierarchy
+Every screen should have:
+- One primary focal point.
+- A clear primary action.
+- A strong distinction between primary and supporting information.
+- A deliberate reading path.
+- A rhythm of dense and quiet regions.
+- Clear grouping without unnecessary boxes.
+8.3 Layering and depth
+Use depth deliberately through:
+- Tonal surface shifts.
+- Fine borders.
+- Directional shadows.
+- Overlapping elements where composition benefits.
+- Background patterns or textures at very low contrast.
+- Controlled translucency for overlays or contextual layers.
+- Inset surfaces for data and controls.
+Avoid applying glass blur to every surface. Glass is a material choice, not a default component style.
+8.4 Spacing and shape
+Use a consistent 4px/8px-based spacing system. Define project tokens for:
+- Micro spacing.
+- Control spacing.
+- Component padding.
+- Section spacing.
+- Page gutters.
+- Major composition gaps.
+Choose a coherent radius scale. Do not make every element a pill or a giant rounded card. Use shape to establish hierarchy.
+8.5 Responsive composition
+Design separately for small mobile, large mobile, tablet, laptop, and wide desktop. Reconsider navigation, content order, density, tables, maps, charts, and actions. Do not simply shrink the desktop view.
+9. Visual signature and art direction
+Every project must define a small visual signature: a set of repeatable visual elements that make it recognizable.
+
+Choose 2–4 signature ingredients, for example:
+- Topographic contour lines for a geographic operations product.
+- Blueprint grids and measurement marks for engineering tools.
+- Editorial rules, oversized numerals, and section markers for a research product.
+- Organic botanical linework for a care or agriculture product.
+- Terminal-inspired metadata and scan-line details for a security product.
+- A distinctive map, chart, or data visualization treatment.
+- A custom illustration style or photographic art direction.
+- A restrained texture or material motif.
+The signature must be:
+- Relevant to the product.
+- Repeated consistently.
+- Subtle enough not to interfere with use.
+- Implemented as a real design asset or CSS/SVG treatment, not random decoration.
+Do not copy the exact visual identity of CareOS Saathi or any reference website. References should inform quality and direction, not produce clones.
+10. Component system
+Build components that reflect the approved direction.
+
+Potential components:
+- Buttons and icon buttons.
+- Inputs and form controls.
+- Navigation, breadcrumbs, tabs.
+- Dialogs, drawers, popovers, tooltips.
+- Tables, filters, pagination, lists.
+- Panels, cards, alerts, status labels.
+- Charts, maps, timelines, visual workspaces.
+- Empty, loading, error, success, and disabled states.
+Component requirements
+- Define primary, secondary, tertiary, destructive, and disabled variants as needed.
+- Design hover, focus, pressed, active, loading, success, and error states.
+- Maintain consistent icon sizing and stroke weight.
+- Use one coherent icon family unless justified.
+- Use accessible labels for icon-only controls.
+- Ensure touch-friendly hit areas.
+- Customize component-library defaults to match the direction.
+- Avoid one-off components when a reusable pattern is appropriate.
+- Do not make everything a card.
+Surface hierarchy
+Use different treatments for different roles:
+- Canvas: the overall page environment.
+- Primary surface: the main work area.
+- Raised surface: menus, dialogs, popovers, selected panels.
+- Inset surface: inputs, code, filters, or contained data.
+- Accent surface: a limited region for emphasis or identity.
+Do not give every surface the same background, border, radius, and shadow.
+11. High but purposeful motion
+Motion intensity is high but purposeful. The product should feel alive and responsive, not like a theme demo.
+11.1 Motion roles
+Use motion for:
+- Spatial continuity between screens.
+- Page and section entrances.
+- Progressive disclosure.
+- Data changes and chart transitions.
+- Feedback after actions.
+- Dragging and reordering.
+- Focus and selection.
+- Loading and progress.
+- Signature moments that reinforce the product identity.
+11.2 Motion catalogue
+Select patterns that fit the product:
+- Staggered entrance for a meaningful content sequence.
+- Shared-element transitions where context should persist.
+- Mask or clip reveals for editorial storytelling.
+- Subtle parallax only for non-critical decorative layers.
+- Animated charts when values or filters change.
+- Animated maps when movement conveys real spatial change.
+- Spring-based interaction feedback for suitable controls.
+- Morphing icons for clear state transitions.
+- Expand/collapse with measured height and opacity transitions.
+- Skeleton shimmer only when it helps communicate loading.
+- Toast and status transitions that do not obstruct the workflow.
+- Scroll-linked section transitions for narrative pages.
+- Cursor-following effects only when approved and appropriate.
+11.3 Timing
+Use a consistent motion scale:
+- Micro feedback: 100–180ms.
+- Standard transitions: 180–300ms.
+- Complex transitions: 300–500ms.
+- Longer sequences only for deliberate storytelling or onboarding.
+Use natural easing. Avoid excessive bounce and dramatic overshoot in serious operational products.
+11.4 Motion constraints
+- Keep interaction feedback immediate.
+- Animate transform and opacity where possible.
+- Avoid expensive layout animation across large regions.
+- Never delay a critical action for decoration.
+- Respect prefers-reduced-motion.
+- Provide reduced-motion alternatives.
+- Avoid flashing, rapid pulsing, and constant distracting movement.
+- Test on lower-powered devices.
+12. Imagery, graphics, and data visualization
+Imagery
+- Use relevant photography, real product imagery, diagrams, or custom illustrations.
+- Establish a consistent art direction for image treatment and cropping.
+- Use images because they add meaning, not to fill a blank rectangle.
+- Do not use random stock photography or generic AI blobs.
+- Do not fabricate customers, partners, endorsements, or evidence.
+Illustration and graphics
+- Use diagrams to explain systems, workflows, relationships, or concepts.
+- Prefer custom graphics that express the product's subject.
+- Keep line weights, color, texture, and rendering style consistent.
+- Avoid meaningless 3D objects, random blobs, and decorative illustrations with no relationship to the product.
+Data visualization
+- Choose a chart based on the question it answers.
+- Label axes, units, time ranges, and legends.
+- Use honest scales and accurate values.
+- Provide empty and unavailable states.
+- Clearly label sample data.
+- Never fabricate metrics and present them as real.
+- Provide a textual or tabular alternative for important information where practical.
+13. Content and interface writing
 Write for the user, not for a pitch deck.
-
--   Use specific, concise labels.
--   Prefer direct action verbs.
--   Explain technical terms when the audience needs it.
--   Make errors actionable and respectful.
--   Make empty states explain what is missing and what the user can do
-    next.
--   Use realistic example content only when clearly identified as sample
-    data.
--   Avoid generic marketing filler and unsupported claims.
-
-### Prohibited copy patterns
-
-Avoid phrases such as: - "Revolutionizing the future of..." - "Unlock
-the power of..." - "Seamlessly transform..." - "One-stop solution
-for..." - "Your all-in-one platform..." - "Empowering the next
-generation..."
-
-These phrases are not automatically wrong in every context, but they
-must never be used as filler. Explain the actual value in concrete
-language.
-
-------------------------------------------------------------------------
-
-## 13. Accessibility and usability
-
-Accessibility is a design requirement, not a final polish task.
-
--   Use semantic HTML and correct heading order.
--   Ensure keyboard navigation and visible focus states.
--   Maintain sufficient color contrast in both themes.
--   Associate form labels, instructions, and errors correctly.
--   Do not rely on color alone to communicate status.
--   Provide accessible names for icon-only controls.
--   Use appropriate landmarks and dialog semantics.
--   Ensure touch targets are comfortably usable.
--   Support zoom and text resizing.
--   Respect reduced motion.
--   Avoid hover-only interactions.
--   Test key workflows using keyboard navigation.
--   Consider screen-reader output for dynamic status and validation
-    changes.
-
+- Use specific labels and direct verbs.
+- Explain technical language when needed.
+- Make errors actionable.
+- Make empty states useful.
+- Distinguish demo data from live data.
+- Avoid filler copy and unsupported claims.
+Avoid generic phrases such as:
+- "Revolutionizing the future of..."
+- "Unlock the power of..."
+- "Seamlessly transform..."
+- "One-stop solution..."
+- "Your all-in-one platform..."
+- "Empowering the next generation..."
+Describe what the product actually does and why it matters.
+14. Accessibility and usability
+Accessibility is part of the visual system.
+- Use semantic HTML and correct heading hierarchy.
+- Support keyboard navigation and visible focus.
+- Maintain sufficient contrast in both themes.
+- Associate labels, instructions, and errors with form controls.
+- Do not rely on color alone.
+- Provide accessible names for icon-only controls.
+- Use appropriate dialog and landmark semantics.
+- Make touch targets comfortably usable.
+- Support zoom and text resizing.
+- Respect reduced motion.
+- Never make hover the only way to access functionality.
+- Test key flows with keyboard navigation.
+- Consider screen-reader announcements for dynamic status and validation.
 Target WCAG 2.2 AA where applicable.
-
-------------------------------------------------------------------------
-
-## 14. Domain-specific visual adaptation
-
-The project must have its own visual personality. Before choosing colors
-or components, identify the product's domain and operational context.
-
-Consider: - Is the user relaxed or under pressure? - Is the product used
-for quick actions or long sessions? - Is information sparse or dense? -
-Does the user need reassurance, urgency, precision, or exploration? -
-Are users technical specialists or first-time users? - Is the interface
-used in bright outdoor conditions? - Does it need to work with poor
-connectivity? - Are there safety-critical decisions?
-
-### Examples of adaptation
-
-**Healthcare / care platforms** - Prioritize legibility, clarity, calm,
-and trust. - Avoid alarming visual noise. - Make critical information
-obvious without making the whole interface feel urgent. - Use accessible
-controls and plain language.
-
-**Disaster management / emergency operations** - Prioritize situational
-awareness and rapid scanning. - Give maps, timelines, severity, and
-operational status the space they need. - Use a clear severity system
-with labels and redundant cues. - Design for constrained connectivity
-and practical field use where relevant.
-
-**Cybersecurity / DevSecOps** - Prioritize evidence, precision,
-traceability, and efficient scanning. - Handle severity and risk
-consistently. - Support dense data without tiny typography or visual
-clutter. - Make filters, findings, and remediation paths easy to
-understand.
-
-**Developer tools** - Prioritize keyboard workflows, code readability,
-information density, and fast feedback. - Keep navigation predictable. -
-Use monospaced type where it improves comprehension, not everywhere.
-
-These are examples, not templates. Research the actual project and
-propose a direction that fits it.
-
-------------------------------------------------------------------------
-
-## 15. Technical implementation standards
-
-### Before coding
-
--   Inspect the repository structure and existing conventions.
--   Identify the current framework, styling solution, routing, component
-    system, and dependencies.
--   Check existing design tokens and theme implementation.
--   Identify shared components before creating duplicates.
--   Confirm the approved direction and resolved design questions.
--   State any proposed dependency additions and why they are needed.
-
-### During implementation
-
--   Use design tokens for colors, typography, spacing, radius, shadows,
-    and motion.
--   Keep components composable and appropriately scoped.
--   Prefer existing dependencies when they are sufficient.
--   Avoid unnecessary dependency additions.
--   Keep responsive behavior close to the component or layout it
-    governs.
--   Preserve existing routes, API contracts, validation, and business
-    logic.
--   Use real data from the application where available.
--   Handle loading, error, empty, success, and disabled states.
--   Avoid placeholder links and controls that appear functional but do
-    nothing.
--   Do not hide incomplete functionality behind polished visuals.
--   Keep console errors and accessibility warnings under control.
-
-### Framework independence
-
-This document does not mandate React, Next.js, Tailwind, shadcn/ui,
-Framer Motion, or any other specific stack. Use the repository's
-established technology unless there is a clear, approved reason to
-change it.
-
-If a library is proposed, explain its purpose, bundle/performance
-implications, and why existing tools are insufficient.
-
-------------------------------------------------------------------------
-
-## 16. Required quality assurance
-
-Before declaring the design complete, perform a visual and functional
-audit.
-
-### Visual audit
-
--   Does the result match the approved direction?
--   Does the product have a recognizable identity?
--   Does it avoid generic template aesthetics?
--   Is the hierarchy obvious?
--   Is spacing consistent?
--   Is typography readable and deliberate?
--   Are colors coherent in both themes?
--   Are surfaces, borders, and shadows restrained?
--   Are charts, maps, and illustrations meaningful?
--   Does every screen feel part of the same product?
-
-### Interaction audit
-
--   Do buttons and links work?
--   Do forms validate and communicate errors?
--   Are loading, empty, success, and failure states handled?
--   Do dialogs and menus behave correctly?
--   Are hover, focus, pressed, and disabled states clear?
--   Does theme switching work?
--   Does system preference work when the user selects System?
--   Does the manual choice persist?
--   Does cursor behavior match the user's decision?
--   Does reduced motion work?
-
-### Responsive audit
-
-Inspect at minimum: - 360px mobile width. - 390px mobile width. - 768px
-tablet width. - 1024px laptop/tablet landscape width. - 1440px desktop
-width.
-
-Check for: - Horizontal overflow. - Clipped text and controls. -
-Unusable tables and charts. - Navigation collisions. - Tiny touch
-targets. - Broken dialog sizing. - Excessive whitespace or cramped
-layouts.
-
-### Engineering audit
-
-Run the repository's available: - Lint checks. - Type checks. - Unit and
-integration tests. - Build command. - Relevant end-to-end tests.
-
-Do not claim a check passed unless it was actually run. Report checks
-that could not be run and why.
-
-------------------------------------------------------------------------
-
-## 17. Definition of done
-
-A design task is complete only when:
-
--   [ ] Project discovery was performed.
--   [ ] 2--3 distinct visual directions were proposed.
--   [ ] The user explicitly approved a direction.
--   [ ] Design questions were resolved before implementation.
--   [ ] Cursor behavior was discussed and selected for this project.
--   [ ] Light, dark, system, and manual theme behavior work.
--   [ ] The design adapts to the project's domain.
--   [ ] Responsive layouts were inspected.
--   [ ] Accessibility and reduced-motion behavior were considered and
-    tested.
--   [ ] Interactive states are implemented.
--   [ ] No fake data, fake functionality, or unsupported claims were
-    introduced.
--   [ ] Existing application behavior remains intact.
--   [ ] Available quality checks were run and results reported.
--   [ ] The final implementation was visually inspected.
-
-------------------------------------------------------------------------
-
-## 18. Required agent response format
-
-### Before implementation
-
+15. Technical implementation standards
+Before coding
+- Inspect the repository and existing conventions.
+- Identify the current framework, routing, styling, components, and dependencies.
+- Review existing tokens and theme behavior.
+- Identify reusable components and assets.
+- Confirm the approved visual direction.
+- State any proposed dependencies and why they are needed.
+During implementation
+- Use tokens for colors, typography, spacing, radius, shadows, and motion.
+- Keep components composable and appropriately scoped.
+- Prefer existing dependencies when sufficient.
+- Preserve routes, API contracts, validation, and business logic.
+- Use real application data where available.
+- Implement loading, error, empty, success, and disabled states.
+- Do not ship fake links or inert controls.
+- Do not disguise incomplete functionality with polished visuals.
+- Keep console errors and accessibility warnings under control.
+This document does not mandate a framework or library. Use the repository's established stack unless a change is justified and approved.
+16. Visual quality assurance
+Inspect the actual interface after implementation.
+Visual audit
+- Does it match the approved direction?
+- Does it have a recognizable visual signature?
+- Is the composition deliberate rather than a generic grid?
+- Is there a clear focal point?
+- Is the typography expressive and readable?
+- Are surfaces and layers visually distinct?
+- Is the palette coherent in both themes?
+- Are imagery and graphics relevant?
+- Is the screen visually rich without becoming noisy?
+- Does each screen belong to the same product?
+Interaction audit
+- Do buttons and links work?
+- Do forms validate?
+- Are loading, empty, success, and failure states handled?
+- Do menus and dialogs behave correctly?
+- Are hover, focus, pressed, and disabled states clear?
+- Do light, dark, and system themes work?
+- Does the manual theme choice persist?
+- Does cursor behavior match the user's decision?
+- Does reduced motion work?
+Responsive audit
+Inspect at minimum:
+- 360px.
+- 390px.
+- 768px.
+- 1024px.
+- 1440px.
+Check overflow, clipped content, navigation collisions, table and chart usability, touch targets, dialog sizing, and composition at every width.
+Engineering audit
+Run available lint, type checks, unit tests, integration tests, build commands, and relevant end-to-end tests. Do not claim a check passed unless it was actually run. Report anything that could not be tested.
+17. Definition of done
+- [ ] Repository and product discovery completed.
+- [ ] 2–3 genuinely distinct visual directions proposed.
+- [ ] Directions include screen composition and visual signature, not just colors.
+- [ ] User explicitly approved a direction.
+- [ ] Material design questions resolved before implementation.
+- [ ] Cursor behavior discussed and selected for this project.
+- [ ] Light, dark, system, and manual theme behavior work.
+- [ ] Project-specific visual identity is present.
+- [ ] Major screens have deliberate composition and hierarchy.
+- [ ] Motion is purposeful and reduced-motion behavior exists.
+- [ ] Responsive layouts inspected.
+- [ ] Accessibility considered and tested.
+- [ ] Interactive states work.
+- [ ] No fake data, fake functionality, or unsupported claims introduced.
+- [ ] Existing application behavior preserved.
+- [ ] Available quality checks run and reported.
+- [ ] Actual rendered pages visually inspected.
+18. Required agent response format
+Before implementation
 Present:
-
-1.  **Project understanding** --- a concise summary of the product,
-    audience, and key workflows.
-2.  **Repository findings** --- framework, styling system, existing
-    assets, and constraints.
-3.  **Visual directions** --- 2--3 distinct proposals using the
-    structure in Section 4.
-4.  **Recommendation** --- one direction and the reason it fits.
-5.  **Design questions** --- all material unresolved decisions,
-    including cursor behavior.
-6.  **Approval request** --- ask the user to choose or revise a
-    direction.
-
+1. Product understanding: audience, problem, workflows, and product maturity.
+2. Repository findings: framework, styling, existing assets, and constraints.
+3. Visual directions: 2–3 distinct proposals using Section 4.
+4. Screen composition: describe how the landing page and one core application screen will look.
+5. Visual signature: identify 2–4 project-specific motifs.
+6. Recommendation: explain which direction fits best and why.
+7. Design questions: collect all material unresolved decisions, including cursor behavior.
+8. Approval request: ask the user to choose, combine, or revise.
 Then stop and wait.
+After approval
+Present a concise implementation plan covering:
+- Screens and components.
+- Design tokens and typography.
+- Theme behavior.
+- Visual signature and assets.
+- Motion patterns.
+- Responsive and accessibility considerations.
+- Dependencies, if any.
+Proceed only within the approved scope. Ask again if a major new design decision becomes necessary.
+After implementation
+Report:
+- What changed.
+- Screens and workflows covered.
+- Theme and responsive behavior.
+- Motion and accessibility behavior.
+- Checks actually run and their results.
+- Known limitations and remaining work.
+Be factual. A page rendering successfully does not automatically make it production-ready.
+19. Final principle
+Do not make the safest-looking interface. Make the most appropriate, distinctive, and usable interface for the product.
 
-### After approval
+The design should have a point of view. It should use composition, typography, color, depth, imagery, graphics, and motion with intention. It should feel crafted rather than generated.
 
-Present a concise implementation plan: - Screens and components
-affected. - Design tokens and typography. - Theme behavior. - Motion
-patterns. - Responsive and accessibility considerations. - Dependencies,
-if any.
-
-Proceed only within the approved scope. If a major new design decision
-becomes necessary, ask before making it.
-
-### After implementation
-
-Report: - What changed. - Which screens and workflows were covered. -
-Theme and responsive behavior. - Motion and accessibility behavior. -
-Checks actually run and their results. - Known limitations or remaining
-work.
-
-Be factual. Do not call a design production-ready merely because the
-page renders.
-
-------------------------------------------------------------------------
-
-## 19. Final principle
-
-**Design the product that needs to exist, not the dashboard that an AI
-has seen a thousand times.**
-
-A strong interface is not defined by gradients, glass, animation
-libraries, or the number of cards on a screen. It is defined by clarity,
-character, consistency, usability, and the care taken with every detail.
-
-Warmth is the foundation. Domain identity is the personality. Product
-quality is the standard.
+Warmth is the foundation. Domain identity is the personality. Visual richness gives it presence. Product quality is the standard.

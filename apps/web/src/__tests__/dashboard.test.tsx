@@ -1,14 +1,14 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import HomePage from "@/app/page";
 
-describe("HomePage Phase 0 dashboard", () => {
+describe("HomePage SentinelAI operations overview", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("renders console identity, 112 notice, scope, and live backend/db status", async () => {
+  it("renders SentinelAI brand identity, skip link, 112 notice, scope, and live backend/db status", async () => {
     const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/api/v1/health")) {
@@ -50,8 +50,13 @@ describe("HomePage Phase 0 dashboard", () => {
 
     render(<HomePage />);
 
+    expect(screen.getByRole("link", { name: "Skip to main workspace" })).toHaveAttribute(
+      "href",
+      "#main-workspace"
+    );
+    expect(screen.getAllByText(/SentinelAI/i).length).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getByRole("heading", { name: "District Flood Action Console" })
+      screen.getByRole("heading", { name: "Chandrapur Flood Action Console" })
     ).toBeInTheDocument();
     expect(screen.getByText(/India Emergency 112/i)).toBeInTheDocument();
     expect(
@@ -62,6 +67,14 @@ describe("HomePage Phase 0 dashboard", () => {
       expect(screen.getByText("Operational")).toBeInTheDocument();
       expect(screen.getByText("DATABASE_URL is not configured")).toBeInTheDocument();
     });
+
+    // Verify interactive Wardha-Wainganga-Pranhita SVG schematic buttons update node benchmarks
+    fireEvent.click(screen.getByRole("button", { name: "Bamni · Wardha" }));
+    expect(screen.getByText(/Bamni \(Balharsha\) · Wardha River/i)).toBeInTheDocument();
+    expect(screen.getByText(/WL 171\.50 m · DL 174\.00 m · HFL 176\.45 m/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pauni · Wainganga" }));
+    expect(screen.getByText(/Pauni · Wainganga River/i)).toBeInTheDocument();
+    expect(screen.getByText(/WL 226\.73 m · DL 227\.73 m · HFL 237\.12 m/i)).toBeInTheDocument();
   });
 });
-

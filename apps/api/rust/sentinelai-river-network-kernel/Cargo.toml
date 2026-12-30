@@ -1,0 +1,15 @@
+[package]
+name = "sentinelai-river-network-kernel"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+sentinelai-kernel-common = { path = "../sentinelai-kernel-common" }
+petgraph = "=0.8.3"
+pyo3 = { version = "=0.30.1", features = ["extension-module"] }
+tracing = "=0.1.40"
+serde = { version = "=1.0.228", features = ["derive"] }
+
+[lib]
+name = "sentinelai_river_network_kernel"
+crate-type = ["cdylib", "rlib"]

@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.models.geography import LgdReconciliationDecision, LgdReconciliationRun, Locality
 from app.modules.geography.reconciliation import (
@@ -25,7 +25,24 @@ from app.modules.geography.reconciliation import (
 def _load_source_villages_from_db(
     session: Session,
 ) -> tuple[list[Locality], list[SourceVillageRecord]]:
-    localities = list(session.scalars(select(Locality).order_by(Locality.id)).all())
+    localities = list(
+        session.scalars(
+            select(Locality)
+            .options(
+                load_only(
+                    Locality.id,
+                    Locality.source_record_id,
+                    Locality.name,
+                    Locality.locality_type,
+                    Locality.census_2011_code,
+                    Locality.sub_district_name,
+                    Locality.lgd_code,
+                    Locality.reconciliation_status,
+                )
+            )
+            .order_by(Locality.id)
+        ).all()
+    )
     source_records = [
         SourceVillageRecord(
             source_record_id=loc.source_record_id,
@@ -67,7 +84,7 @@ def run_lgd_reconciliation(
             )
         except LgdCsvValidationError as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=str(exc),
             ) from exc
 
@@ -182,7 +199,7 @@ def record_manual_decision(
         chosen_lgd = (lgd_code or decision.candidate_lgd_code or "").strip()
         if not chosen_lgd:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Confirmation requires a candidate or operator-supplied LGD code.",
             )
         existing_holder = session.scalar(
@@ -206,7 +223,7 @@ def record_manual_decision(
         decision.decision_status = "rejected"
     else:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Invalid action. Expected 'confirm' or 'reject'.",
         )
 
@@ -229,33 +246,42 @@ def get_latest_reconciliation_run(session: Session) -> LgdReconciliationRun | No
 
 def build_reconciliation_summary(session: Session) -> dict[str, Any]:
     """Return authoritative live database counts + latest LGD run status."""
-    localities = list(session.scalars(select(Locality).order_by(Locality.id)).all())
+    locality_rows = session.execute(
+        select(
+            Locality.locality_type,
+            Locality.name,
+            Locality.lgd_code,
+            Locality.reconciliation_status,
+            Locality.is_duplicate_name_in_taluka,
+        )
+    ).all()
     latest_run = get_latest_reconciliation_run(session)
 
+    total_localities = len(locality_rows)
     unnamed_count = sum(
         1
-        for loc in localities
+        for loc in locality_rows
         if loc.locality_type == "unassigned_polygon" or "unnamed polygon" in loc.name.lower()
     )
-    confirmed_lgd_count = sum(1 for loc in localities if loc.lgd_code is not None)
+    confirmed_lgd_count = sum(1 for loc in locality_rows if loc.lgd_code is not None)
     dup_census_count = sum(
-        1 for loc in localities if loc.reconciliation_status == "duplicate_census_code"
+        1 for loc in locality_rows if loc.reconciliation_status == "duplicate_census_code"
     )
-    dup_name_count = sum(1 for loc in localities if loc.is_duplicate_name_in_taluka)
+    dup_name_count = sum(1 for loc in locality_rows if loc.is_duplicate_name_in_taluka)
 
     if latest_run is not None:
-        decisions = list(
+        decision_statuses = list(
             session.scalars(
-                select(LgdReconciliationDecision).where(
+                select(LgdReconciliationDecision.decision_status).where(
                     LgdReconciliationDecision.run_id == latest_run.id
                 )
             ).all()
         )
-        pending_review_count = sum(1 for d in decisions if d.decision_status == "pending_review")
-        confirmed_decisions_count = sum(1 for d in decisions if d.decision_status == "confirmed")
-        rejected_decisions_count = sum(1 for d in decisions if d.decision_status == "rejected")
+        pending_review_count = sum(1 for s in decision_statuses if s == "pending_review")
+        confirmed_decisions_count = sum(1 for s in decision_statuses if s == "confirmed")
+        rejected_decisions_count = sum(1 for s in decision_statuses if s == "rejected")
     else:
-        pending_review_count = len(localities) - confirmed_lgd_count
+        pending_review_count = total_localities - confirmed_lgd_count
         confirmed_decisions_count = 0
         rejected_decisions_count = 0
 
@@ -269,17 +295,17 @@ def build_reconciliation_summary(session: Session) -> dict[str, Any]:
         "lgd_file_name": latest_run.lgd_file_name if latest_run else None,
         "lgd_file_checksum": latest_run.lgd_file_checksum if latest_run else None,
         "last_run_at": latest_run.created_at.isoformat() if latest_run else None,
-        "total_locality_polygons": len(localities),
+        "total_locality_polygons": total_localities,
         "unnamed_polygons_count": unnamed_count,
         "confirmed_lgd_count": confirmed_lgd_count,
-        "unreconciled_count": len(localities) - confirmed_lgd_count,
+        "unreconciled_count": total_localities - confirmed_lgd_count,
         "duplicate_census_code_count": dup_census_count,
         "duplicate_name_in_taluka_count": dup_name_count,
         "exact_matches": latest_run.exact_matches if latest_run else 0,
         "probable_matches": latest_run.probable_matches if latest_run else 0,
         "ambiguous_matches": latest_run.ambiguous_matches if latest_run else 0,
         "unmatched_localities": (
-            latest_run.unmatched_localities if latest_run else len(localities)
+            latest_run.unmatched_localities if latest_run else total_localities
         ),
         "unmatched_lgd": latest_run.unmatched_lgd if latest_run else 0,
         "pending_review_count": pending_review_count,
@@ -291,7 +317,18 @@ def build_reconciliation_summary(session: Session) -> dict[str, Any]:
 def export_reconciliation_csv(session: Session) -> str:
     """Export per-locality reconciliation status and latest operator decisions as CSV."""
     latest_run = get_latest_reconciliation_run(session)
-    localities = list(session.scalars(select(Locality).order_by(Locality.id)).all())
+    localities = session.execute(
+        select(
+            Locality.id,
+            Locality.source_record_id,
+            Locality.name,
+            Locality.sub_district_name,
+            Locality.census_2011_code,
+            Locality.lgd_code,
+            Locality.reconciliation_status,
+            Locality.is_duplicate_name_in_taluka,
+        ).order_by(Locality.id)
+    ).all()
 
     decisions_by_loc: dict[int, LgdReconciliationDecision] = {}
     if latest_run is not None:

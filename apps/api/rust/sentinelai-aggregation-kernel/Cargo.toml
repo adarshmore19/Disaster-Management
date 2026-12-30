@@ -1,0 +1,16 @@
+[package]
+name = "sentinelai-aggregation-kernel"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+sentinelai-kernel-common = { path = "../sentinelai-kernel-common" }
+geo = "=0.25.0"
+rayon = "=1.12.0"
+serde = { version = "=1.0.228", features = ["derive"] }
+thiserror = "=2.0.27"
+tracing = "=0.1.40"
+
+[lib]
+name = "sentinelai_aggregation_kernel"
+crate-type = ["rlib"]

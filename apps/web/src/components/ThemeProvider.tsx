@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { MotionConfig } from "motion/react";
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -93,31 +94,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ preference, resolvedTheme, setPreference }}>
-      {children}
-    </ThemeContext.Provider>
+    <MotionConfig reducedMotion="user">
+      <ThemeContext.Provider value={{ preference, resolvedTheme, setPreference }}>
+        {children}
+      </ThemeContext.Provider>
+    </MotionConfig>
   );
 }
 
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
-  const [fallbackPref, setFallbackPref] = useState<ThemePreference>("system");
   if (ctx !== null) return ctx;
 
-  // Safe fallback when a component is rendered in isolation inside unit tests.
-  const resolved: ResolvedTheme = fallbackPref === "system" ? getSystemTheme() : fallbackPref;
+  // Stateless fallback when a component is rendered in isolation inside unit tests.
+  const preference = readStoredPreference();
+  const resolvedTheme: ResolvedTheme = preference === "system" ? getSystemTheme() : preference;
   return {
-    preference: fallbackPref,
-    resolvedTheme: resolved,
+    preference,
+    resolvedTheme,
     setPreference: (next: ThemePreference) => {
-      setFallbackPref(next);
       applyThemeToDocument(next === "system" ? getSystemTheme() : next);
       try {
         window.localStorage.setItem(THEME_STORAGE_KEY, next);
       } catch {
-        // Ignore
+        // Ignore storage access errors.
       }
     },
   };
 }
-

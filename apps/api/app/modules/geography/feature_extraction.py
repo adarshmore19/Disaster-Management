@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,7 +10,7 @@ from typing import Any
 
 import numpy as np
 import rasterio
-from rasterio.features import geometry_mask
+from rasterio.features import geometry_mask, rasterize
 from rasterio.windows import Window
 from shapely import wkb as shapely_wkb
 from shapely.geometry.base import BaseGeometry
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.models.geography import Locality, LocalityFeature, RasterDataset, RiverSegment
 
 FEATURE_PROCESSING_VERSION = "phase1_2_v1"
+HAND_PROCESSING_VERSION = "phase1_4_hand_v1"
 LOW_ELEVATION_BAND_M = 190.0
 
 WORLDCOVER_CLASS_FEATURES: dict[int, tuple[str, str]] = {
@@ -490,4 +492,149 @@ def run_locality_feature_extraction(
         "dem_partial_coverage": dem_partial_count,
         "worldcover_full_coverage": wc_valid_count,
         "worldcover_partial_coverage": wc_partial_count,
+    }
+
+
+def run_chandrapur_hand_extraction(
+    session: Session,
+    data_dir: Path,
+    *,
+    processing_version: str = HAND_PROCESSING_VERSION,
+    write_raster: bool = True,
+) -> dict[str, Any]:
+    """Compute D8 HAND across Chandrapur via Rust kernel and persist per-locality stats."""
+    from app.modules.geography.raster_utils import compute_hand
+
+    proc_dir = data_dir / "processed"
+    dem_path = proc_dir / "chandrapur_dem_glo30_32644.tif"
+    if not dem_path.exists():
+        raise FileNotFoundError(f"Processed DEM raster missing: {dem_path}")
+
+    dem_ds_row = session.scalar(
+        select(RasterDataset)
+        .where(RasterDataset.dataset_kind == "dem_copernicus_glo30")
+        .limit(1)
+    )
+    river_rows = session.execute(
+        select(func.ST_AsBinary(RiverSegment.geom).label("wkb")).where(
+            RiverSegment.river_system.is_not(None)
+        )
+    ).all()
+    if not river_rows:
+        raise RuntimeError("No attributed river segments found for HAND drainage mask.")
+
+    localities = session.execute(
+        select(Locality.id, func.ST_AsBinary(Locality.geom).label("wkb")).order_by(Locality.id)
+    ).all()
+    if not localities:
+        raise RuntimeError("No locality polygons found in database.")
+
+    river_geoms = [shapely_wkb.loads(bytes(r.wkb)) for r in river_rows]
+
+    t_start = time.perf_counter()
+    with rasterio.open(dem_path) as dem_ds:
+        dem = dem_ds.read(1).astype(np.float32)
+        nodata = float(dem_ds.nodata) if dem_ds.nodata is not None else -9999.0
+        transform = dem_ds.transform
+        profile = dem_ds.profile.copy()
+
+        river_mask = rasterize(
+            [(g, 1) for g in river_geoms],
+            out_shape=dem.shape,
+            transform=transform,
+            fill=0,
+            all_touched=True,
+            dtype=np.uint8,
+        )
+
+        hand_arr, backend = compute_hand(dem, river_mask=river_mask, d8_neighbors=8, nodata=nodata)
+        hand_compute_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
+
+        if write_raster:
+            out_tif = proc_dir / "chandrapur_hand_32644.tif"
+            profile.update(dtype="float32", count=1, nodata=nodata, compress="deflate")
+            with rasterio.open(out_tif, "w", **profile) as dst:
+                dst.write(hand_arr, 1)
+
+        # Extract per-locality HAND stats via zonal window masking cleanly handling overlaps.
+        now = datetime.now(UTC)
+        session.execute(
+            delete(LocalityFeature).where(LocalityFeature.processing_version == processing_version)
+        )
+        rows_to_insert: list[LocalityFeature] = []
+        valid_localities = 0
+        height, width = hand_arr.shape
+
+        for loc_row in localities:
+            loc_id = int(loc_row.id)
+            geom = shapely_wkb.loads(bytes(loc_row.wkb))
+            bounds = geom.bounds
+            win = dem_ds.window(*bounds).round_offsets().round_lengths()
+            col_off = max(0, int(win.col_off))
+            row_off = max(0, int(win.row_off))
+            col_end = min(width, int(win.col_off + win.width))
+            row_end = min(height, int(win.row_off + win.height))
+            if col_end <= col_off or row_end <= row_off:
+                continue
+
+            sub_win = Window(col_off, row_off, col_end - col_off, row_end - row_off)
+            sub_transform = dem_ds.window_transform(sub_win)
+            in_poly = ~geometry_mask(
+                [geom],
+                out_shape=(row_end - row_off, col_end - col_off),
+                transform=sub_transform,
+                all_touched=True,
+            )
+            sub_hand = hand_arr[row_off:row_end, col_off:col_end]
+            poly_vals = sub_hand[in_poly]
+            valid_vals = poly_vals[np.isfinite(poly_vals) & (poly_vals != nodata)]
+            if valid_vals.size == 0:
+                continue
+
+            valid_localities += 1
+            ratio = float(valid_vals.size / max(1, int(np.sum(in_poly))))
+            status = _coverage_status(ratio)
+            meta = {
+                "crs": "EPSG:32644",
+                "engine": backend,
+                "d8_neighbors": 8,
+                "drainage_segments": len(river_geoms),
+                "polygon_pixels_valid": int(valid_vals.size),
+                "note": (
+                    "Height Above Nearest Drainage (D8 flow paths to attributed HydroRIVERS); "
+                    "physical terrain indicator only, NOT an event flood prediction."
+                ),
+            }
+            entries = [
+                ("hand_mean_m", float(np.mean(valid_vals)), "m"),
+                ("hand_min_m", float(np.min(valid_vals)), "m"),
+                ("hand_max_m", float(np.max(valid_vals)), "m"),
+                ("hand_le_2m_frac", float(np.mean(valid_vals <= 2.0)), "ratio"),
+                ("hand_le_5m_frac", float(np.mean(valid_vals <= 5.0)), "ratio"),
+            ]
+            for feat_name, val, unit in entries:
+                rows_to_insert.append(
+                    LocalityFeature(
+                        locality_id=loc_id,
+                        feature_name=feat_name,
+                        feature_value=round(val, 4),
+                        unit=unit,
+                        source_dataset="Copernicus DEM GLO-30 + HydroRIVERS v1.0 (Rust D8 HAND)",
+                        source_id=dem_ds_row.source_id if dem_ds_row else None,
+                        processing_timestamp=now,
+                        processing_version=processing_version,
+                        validity_status=status,
+                        metadata_json=meta,
+                    )
+                )
+
+    session.bulk_save_objects(rows_to_insert)
+    session.commit()
+    return {
+        "processing_version": processing_version,
+        "engine": backend,
+        "hand_compute_ms": hand_compute_ms,
+        "dem_shape": [int(height), int(width)],
+        "localities_with_hand": valid_localities,
+        "feature_rows_written": len(rows_to_insert),
     }

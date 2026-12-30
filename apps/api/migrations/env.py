@@ -13,11 +13,12 @@ from app.models import Base
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 
 POSTGIS_SYSTEM_TABLES = {"spatial_ref_sys", "topology", "layer"}
+_IGNORED_EXTENSION_TABLES: set[str] = set(POSTGIS_SYSTEM_TABLES)
 
 
 def _include_object(
@@ -27,7 +28,7 @@ def _include_object(
     _reflected: bool,
     _compare_to: object,
 ) -> bool:
-    if type_ == "table" and name in POSTGIS_SYSTEM_TABLES:
+    if type_ == "table" and name in _IGNORED_EXTENSION_TABLES:
         return False
     return True
 
@@ -63,7 +64,14 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
 
+    from sqlalchemy import inspect as sa_inspect
+
     with connectable.connect() as connection:
+        inspector = sa_inspect(connection)
+        for ext_schema in ("tiger", "tiger_data", "topology"):
+            if ext_schema in inspector.get_schema_names():
+                _IGNORED_EXTENSION_TABLES.update(inspector.get_table_names(schema=ext_schema))
+
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -71,6 +79,7 @@ def run_migrations_online() -> None:
         )
         with context.begin_transaction():
             context.run_migrations()
+        connection.commit()
 
 
 if context.is_offline_mode():

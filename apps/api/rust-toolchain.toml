@@ -1,0 +1,14 @@
+# Rust toolchain configuration for SentinelAI
+# This file pins the Rust toolchain version and required components.
+
+[toolchain]
+channel = "stable"
+# Required components for the workspace
+components = [
+  "rustfmt",
+  "clippy",
+  "rust-analyzer",
+]
+
+# Ensure CI uses the same toolchain
+default = true

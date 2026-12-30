@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     db_max_overflow: int = Field(default=10, ge=0, le=50)
     db_connect_timeout_seconds: int = Field(default=3, ge=1, le=30)
 
+    auth_required: bool = False
+    operator_api_key: SecretStr | None = None
+    admin_api_key: SecretStr | None = None
+
     @field_validator("api_v1_prefix")
     @classmethod
     def _validate_api_prefix(cls, value: str) -> str:

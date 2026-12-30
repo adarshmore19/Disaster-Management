@@ -1,17 +1,19 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Map as MapLibreMap,
   NavigationControl,
+  ScaleControl,
   setWorkerUrl,
   type FilterSpecification,
   type GeoJSONSource,
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { CrosshairIcon } from "@/components/Icons";
-import { type ResolvedTheme, useTheme } from "@/components/ThemeProvider";
+import { CrosshairIcon, ResetViewIcon } from "@/components/Icons";
+import { useTheme } from "@/components/ThemeProvider";
+import { getMapPalette } from "@/components/map/map-palette";
 import type {
   GeoJsonFeatureCollectionResponse,
   LocalitySummaryProperties,
@@ -29,6 +31,12 @@ export interface MapLayerVisibility {
   stations: boolean;
 }
 
+export interface LocalityFocusTarget {
+  id: number;
+  lat: number;
+  lon: number;
+}
+
 type MapGeoJsonInput = Parameters<GeoJSONSource["setData"]>[0];
 
 interface ChandrapurMapCanvasProps {
@@ -38,7 +46,9 @@ interface ChandrapurMapCanvasProps {
   stations: GeoJsonFeatureCollectionResponse<StationProperties> | null;
   visibility: MapLayerVisibility;
   selectedLocalityId: number | null;
+  focusTarget?: LocalityFocusTarget | null;
   onSelectLocality: (localityId: number) => void;
+  onSelectStation?: (stationCode: string) => void;
 }
 
 interface HoverReadout {
@@ -48,57 +58,55 @@ interface HoverReadout {
   subDistrict: string | null;
 }
 
-function getMapPalette(theme: ResolvedTheme) {
-  if (theme === "dark") {
-    return {
-      bg: "#121619",
-      localityFill: "#283038",
-      localityOutline: "#4B5563",
-      selectedFill: "#60A5FA",
-      selectedOutline: "#93C5FD",
-      unassignedFill: "#F59E0B",
-      districtOutline: "#CBD5E1",
-      wardha: "#60A5FA",
-      wainganga: "#2DD4BF",
-      pranhita: "#818CF8",
-      unclassifiedRiver: "#94A3B8",
-      stationFill: "#F87171",
-      stationStroke: "#14171A",
-      osmOpacity: 0.3,
-    };
+const DEFAULT_CENTER: [number, number] = [79.35, 20.0];
+const DEFAULT_ZOOM = 8.3;
+
+let workerConfigured = false;
+function ensureMapLibreWorker(): void {
+  if (typeof window !== "undefined" && !workerConfigured) {
+    setWorkerUrl("/maplibre-gl-worker.mjs");
+    workerConfigured = true;
   }
-  return {
-    bg: "#EDE8DD",
-    localityFill: "#D9D2C4",
-    localityOutline: "#6B7280",
-    selectedFill: "#1D4D8B",
-    selectedOutline: "#1E3A5F",
-    unassignedFill: "#D97706",
-    districtOutline: "#1B1F23",
-    wardha: "#1D4D8B",
-    wainganga: "#0F766E",
-    pranhita: "#4338CA",
-    unclassifiedRiver: "#64748B",
-    stationFill: "#B91C1C",
-    stationStroke: "#FFFFFF",
-    osmOpacity: 0.45,
-  };
 }
 
 function emptyFc(): MapGeoJsonInput {
-  return { type: "FeatureCollection", features: [] } as unknown as MapGeoJsonInput;
+  return { type: "FeatureCollection", features: [] };
+}
+
+function toMapGeoJson<TProps>(
+  fc: GeoJsonFeatureCollectionResponse<TProps> | null
+): MapGeoJsonInput {
+  if (!fc) return emptyFc();
+  return {
+    type: "FeatureCollection",
+    features: fc.features.map((feature) => ({
+      type: "Feature",
+      id: feature.id,
+      geometry: feature.geometry as MapGeoJsonInput extends { features: Array<{ geometry: infer G }> }
+        ? G
+        : never,
+      properties: feature.properties as Record<string, unknown>,
+    })),
+  } as MapGeoJsonInput;
 }
 
 function buildVerifiedStationsFc(
   stations: GeoJsonFeatureCollectionResponse<StationProperties> | null
 ): MapGeoJsonInput {
   if (!stations) return emptyFc();
-  return {
-    type: "FeatureCollection",
+  return toMapGeoJson({
+    ...stations,
     features: stations.features.filter(
       (f) => f.geometry !== null && f.properties.verification_status === "verified_cwc"
     ),
-  } as unknown as MapGeoJsonInput;
+  });
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export function ChandrapurMapCanvas({
@@ -108,17 +116,26 @@ export function ChandrapurMapCanvas({
   stations,
   visibility,
   selectedLocalityId,
+  focusTarget,
   onSelectLocality,
+  onSelectStation,
 }: ChandrapurMapCanvasProps) {
   const { resolvedTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const onSelectRef = useRef(onSelectLocality);
   onSelectRef.current = onSelectLocality;
+  const onSelectStationRef = useRef(onSelectStation);
+  onSelectStationRef.current = onSelectStation;
+
+  const hoverRafRef = useRef<number | null>(null);
+  const lastHoverKeyRef = useRef<string>("");
 
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [hoverReadout, setHoverReadout] = useState<HoverReadout | null>(null);
+
+  const verifiedStationsFc = useMemo(() => buildVerifiedStationsFc(stations), [stations]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -127,11 +144,11 @@ export function ChandrapurMapCanvas({
     const palette = getMapPalette(resolvedTheme);
     let map: MapLibreMap;
     try {
-      setWorkerUrl("/maplibre-gl-worker.mjs");
+      ensureMapLibreWorker();
       map = new MapLibreMap({
         container,
-        center: [79.35, 20.0],
-        zoom: 8.3,
+        center: DEFAULT_CENTER,
+        zoom: DEFAULT_ZOOM,
         attributionControl: { compact: true },
         style: {
           version: 8,
@@ -179,7 +196,7 @@ export function ChandrapurMapCanvas({
               layout: { visibility: visibility.localities ? "visible" : "none" },
               paint: {
                 "fill-color": palette.localityFill,
-                "fill-opacity": 0.45,
+                "fill-opacity": 0.42,
               },
             },
             {
@@ -190,7 +207,7 @@ export function ChandrapurMapCanvas({
               layout: { visibility: visibility.localities ? "visible" : "none" },
               paint: {
                 "fill-color": palette.selectedFill,
-                "fill-opacity": 0.36,
+                "fill-opacity": 0.3,
               },
             },
             {
@@ -214,7 +231,7 @@ export function ChandrapurMapCanvas({
               },
               paint: {
                 "fill-color": palette.unassignedFill,
-                "fill-opacity": 0.28,
+                "fill-opacity": 0.24,
               },
             },
             {
@@ -225,7 +242,7 @@ export function ChandrapurMapCanvas({
               layout: { visibility: visibility.localities ? "visible" : "none" },
               paint: {
                 "line-color": palette.selectedOutline,
-                "line-width": 2.4,
+                "line-width": 2.5,
               },
             },
             {
@@ -292,7 +309,7 @@ export function ChandrapurMapCanvas({
               source: "chandrapur-stations",
               layout: { visibility: visibility.stations ? "visible" : "none" },
               paint: {
-                "circle-radius": 6.5,
+                "circle-radius": 7,
                 "circle-color": palette.stationFill,
                 "circle-stroke-width": 2,
                 "circle-stroke-color": palette.stationStroke,
@@ -312,8 +329,10 @@ export function ChandrapurMapCanvas({
 
     mapRef.current = map;
     map.addControl(new NavigationControl(), "top-right");
+    if (typeof ScaleControl === "function") {
+      map.addControl(new ScaleControl({ unit: "metric" }), "bottom-right");
+    }
 
-    // Context-aware cursor: precision crosshair on active GIS map canvas, pointer on polygons, grabbing on pan.
     const canvas = map.getCanvas();
     if (canvas?.style) {
       canvas.style.cursor = "crosshair";
@@ -325,33 +344,70 @@ export function ChandrapurMapCanvas({
 
     map.on("click", "localities-fill", (e: MapLayerMouseEvent) => {
       const feature = e.features?.[0];
-      const id = feature?.properties?.id;
-      if (typeof id === "number") {
-        onSelectRef.current(id);
+      const rawId = feature?.properties?.id ?? feature?.id;
+      const numericId = Number(rawId);
+      if (Number.isFinite(numericId)) {
+        onSelectRef.current(numericId);
+      }
+    });
+
+    map.on("click", "stations-circle", (e: MapLayerMouseEvent) => {
+      const stationCode = e.features?.[0]?.properties?.station_code;
+      if (typeof stationCode === "string" && onSelectStationRef.current) {
+        onSelectStationRef.current(stationCode);
       }
     });
 
     map.on("mousemove", (e: MapLayerMouseEvent) => {
       const lngLat = e.lngLat;
       if (!lngLat) return;
-      let localityName: string | null = null;
-      let subDistrict: string | null = null;
-      if (typeof map.queryRenderedFeatures === "function" && e.point) {
-        const hits = map.queryRenderedFeatures(e.point, { layers: ["localities-fill"] });
-        const props = hits?.[0]?.properties;
-        if (props && typeof props.name === "string") {
-          localityName = props.name;
-          subDistrict = typeof props.sub_district_name === "string" ? props.sub_district_name : null;
+      const point = e.point;
+      if (hoverRafRef.current !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(hoverRafRef.current);
+      }
+      const schedule =
+        typeof requestAnimationFrame === "function"
+          ? requestAnimationFrame
+          : (cb: FrameRequestCallback) => {
+              cb(0);
+              return 0;
+            };
+      hoverRafRef.current = schedule(() => {
+        let localityName: string | null = null;
+        let subDistrict: string | null = null;
+        let isInteractiveHit = false;
+        if (typeof map.queryRenderedFeatures === "function" && point) {
+          const stationHits = map.queryRenderedFeatures(point, { layers: ["stations-circle"] });
+          if (stationHits && stationHits.length > 0) {
+            isInteractiveHit = true;
+            const stName = stationHits[0]?.properties?.name;
+            if (typeof stName === "string") {
+              localityName = `Gauge: ${stName}`;
+            }
+          } else {
+            const hits = map.queryRenderedFeatures(point, { layers: ["localities-fill"] });
+            const props = hits?.[0]?.properties;
+            if (props && typeof props.name === "string") {
+              isInteractiveHit = true;
+              localityName = props.name;
+              subDistrict =
+                typeof props.sub_district_name === "string" ? props.sub_district_name : null;
+            }
+          }
         }
-      }
-      if (canvas?.style) {
-        canvas.style.cursor = localityName ? "pointer" : "crosshair";
-      }
-      setHoverReadout({
-        lat: lngLat.lat,
-        lon: lngLat.lng,
-        localityName,
-        subDistrict,
+        if (canvas?.style) {
+          canvas.style.cursor = isInteractiveHit ? "pointer" : "crosshair";
+        }
+        const key = `${lngLat.lat.toFixed(4)}|${lngLat.lng.toFixed(4)}|${localityName ?? ""}`;
+        if (key !== lastHoverKeyRef.current) {
+          lastHoverKeyRef.current = key;
+          setHoverReadout({
+            lat: lngLat.lat,
+            lon: lngLat.lng,
+            localityName,
+            subDistrict,
+          });
+        }
       });
     });
 
@@ -362,6 +418,10 @@ export function ChandrapurMapCanvas({
       if (canvas?.style) canvas.style.cursor = "crosshair";
     });
     map.on("mouseout", () => {
+      if (hoverRafRef.current !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(hoverRafRef.current);
+      }
+      lastHoverKeyRef.current = "";
       setHoverReadout(null);
       if (canvas?.style) canvas.style.cursor = "crosshair";
     });
@@ -374,11 +434,14 @@ export function ChandrapurMapCanvas({
     });
 
     return () => {
+      if (hoverRafRef.current !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(hoverRafRef.current);
+      }
       map.remove();
       mapRef.current = null;
       setMapReady(false);
     };
-    // Only initialize MapLibre instance once; theme, data, and visibility sync via dedicated effects.
+    // Initialize MapLibre instance once; theme, data, and visibility sync via dedicated effects.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -421,30 +484,34 @@ export function ChandrapurMapCanvas({
     setPaint("stations-circle", "circle-stroke-color", p.stationStroke);
   }, [mapReady, resolvedTheme]);
 
+  // Per-source GeoJSON updates avoid re-serializing unrelated layers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !districts) return;
+    const distSource = map.getSource("chandrapur-district") as GeoJSONSource | undefined;
+    distSource?.setData(toMapGeoJson(districts));
+  }, [mapReady, districts]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !localities) return;
+    const locSource = map.getSource("chandrapur-localities") as GeoJSONSource | undefined;
+    locSource?.setData(toMapGeoJson(localities));
+  }, [mapReady, localities]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !rivers) return;
+    const riverSource = map.getSource("chandrapur-rivers") as GeoJSONSource | undefined;
+    riverSource?.setData(toMapGeoJson(rivers));
+  }, [mapReady, rivers]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-
-    const locSource = map.getSource("chandrapur-localities") as GeoJSONSource | undefined;
-    if (locSource && localities) {
-      locSource.setData(localities as unknown as MapGeoJsonInput);
-    }
-
-    const distSource = map.getSource("chandrapur-district") as GeoJSONSource | undefined;
-    if (distSource && districts) {
-      distSource.setData(districts as unknown as MapGeoJsonInput);
-    }
-
-    const riverSource = map.getSource("chandrapur-rivers") as GeoJSONSource | undefined;
-    if (riverSource && rivers) {
-      riverSource.setData(rivers as unknown as MapGeoJsonInput);
-    }
-
     const stationSource = map.getSource("chandrapur-stations") as GeoJSONSource | undefined;
-    if (stationSource) {
-      stationSource.setData(buildVerifiedStationsFc(stations));
-    }
-  }, [mapReady, districts, localities, rivers, stations]);
+    stationSource?.setData(verifiedStationsFc);
+  }, [mapReady, verifiedStationsFc]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -487,11 +554,36 @@ export function ChandrapurMapCanvas({
     }
   }, [mapReady, selectedLocalityId]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !focusTarget) return;
+    const targetZoom = typeof map.getZoom === "function" ? Math.max(map.getZoom(), 11.2) : 11.2;
+    if (prefersReducedMotion() && typeof map.jumpTo === "function") {
+      map.jumpTo({ center: [focusTarget.lon, focusTarget.lat], zoom: targetZoom });
+    } else if (typeof map.flyTo === "function") {
+      map.flyTo({
+        center: [focusTarget.lon, focusTarget.lat],
+        zoom: targetZoom,
+        duration: 600,
+      });
+    }
+  }, [mapReady, focusTarget]);
+
+  const handleResetView = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (prefersReducedMotion() && typeof map.jumpTo === "function") {
+      map.jumpTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+    } else if (typeof map.flyTo === "function") {
+      map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 500 });
+    }
+  }, []);
+
   if (mapError) {
     return (
       <div
         role="alert"
-        className="flex h-[520px] items-center justify-center rounded border border-[var(--warn-border)] bg-[var(--warn-bg)] p-6 text-center text-sm text-[var(--warn-fg)]"
+        className="flex h-[420px] items-center justify-center rounded-[6px] border border-warn-border bg-warn-bg p-6 text-center text-sm text-warn-fg sm:h-[540px]"
       >
         {mapError}
       </div>
@@ -499,17 +591,26 @@ export function ChandrapurMapCanvas({
   }
 
   return (
-    <div className="relative h-[420px] w-full overflow-hidden rounded border border-line bg-surface-muted sm:h-[540px]">
+    <div className="relative h-[420px] w-full overflow-hidden rounded-[6px] border border-line bg-surface-muted sm:h-[540px]">
       <div
         ref={containerRef}
         aria-label="Chandrapur GIS Operations Map"
         data-testid="chandrapur-map-canvas"
         className="h-full w-full"
       />
-      <div
-        aria-live="polite"
-        className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 inline-flex max-w-[calc(100%-5rem)] items-center gap-2 rounded-[3px] border border-line-strong bg-surface/95 px-2.5 py-1 font-mono text-[11px] tabular-nums text-ink shadow-sm backdrop-blur-sm"
+
+      <button
+        type="button"
+        onClick={handleResetView}
+        aria-label="Reset District View"
+        className="absolute left-2.5 top-2.5 z-10 inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface/95 px-2.5 py-1 font-mono text-[11px] font-medium text-ink shadow-sm backdrop-blur-sm transition-colors hover:bg-surface-hover"
       >
+        <ResetViewIcon className="h-3.5 w-3.5 text-accent" />
+        <span>Reset View</span>
+      </button>
+
+      {/* Visual mouse coordinate readout without aria-live to prevent screen-reader flood */}
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 inline-flex max-w-[calc(100%-5rem)] items-center gap-2 rounded-[4px] border border-line-strong bg-surface/95 px-2.5 py-1 font-mono text-[11px] tabular-nums text-ink shadow-sm backdrop-blur-sm">
         <CrosshairIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
         {hoverReadout ? (
           <span className="truncate">

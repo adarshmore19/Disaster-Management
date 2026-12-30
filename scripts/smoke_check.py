@@ -80,8 +80,12 @@ def main() -> int:
 
         page = wait_for_http(f"http://127.0.0.1:{WEB_PORT}/")
         assert page.status_code == 200, f"Unexpected frontend status: {page.status_code}"
-        assert "District Flood Action Console" in page.text
+        assert "SentinelAI" in page.text
+        assert "Chandrapur Flood Action Console" in page.text
         assert "India Emergency" in page.text
+
+        map_page = httpx.get(f"http://127.0.0.1:{WEB_PORT}/map", timeout=2.0)
+        assert map_page.status_code == 200, f"Unexpected /map status: {map_page.status_code}"
 
         print("SMOKE_CHECK_PASSED")
         print(f"health={health.json()['status']} ready={ready.json()['status']} web={page.status_code}")

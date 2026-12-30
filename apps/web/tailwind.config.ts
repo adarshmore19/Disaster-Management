@@ -6,8 +6,9 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        display: ["var(--font-geist-sans)", "Inter", "system-ui", "sans-serif"],
+        sans: ["var(--font-geist-sans)", "Inter", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       colors: {
         canvas: "var(--bg)",
@@ -15,6 +16,13 @@ const config: Config = {
           DEFAULT: "var(--surface)",
           raised: "var(--surface-raised)",
           muted: "var(--surface-muted)",
+          hover: "var(--surface-hover)",
+        },
+        hero: {
+          DEFAULT: "var(--hero-bg)",
+          fg: "var(--hero-fg)",
+          muted: "var(--hero-muted)",
+          line: "var(--hero-border)",
         },
         ink: {
           DEFAULT: "var(--fg)",
@@ -26,7 +34,34 @@ const config: Config = {
         },
         accent: {
           DEFAULT: "var(--accent)",
+          strong: "var(--accent-strong)",
           fg: "var(--accent-fg)",
+        },
+        focus: "var(--focus)",
+        ok: {
+          bg: "var(--ok-bg)",
+          border: "var(--ok-border)",
+          fg: "var(--ok-fg)",
+        },
+        warn: {
+          bg: "var(--warn-bg)",
+          border: "var(--warn-border)",
+          fg: "var(--warn-fg)",
+        },
+        danger: {
+          bg: "var(--danger-bg)",
+          border: "var(--danger-border)",
+          fg: "var(--danger-fg)",
+        },
+        info: {
+          bg: "var(--info-bg)",
+          border: "var(--info-border)",
+          fg: "var(--info-fg)",
+        },
+        neutral: {
+          bg: "var(--neutral-bg)",
+          border: "var(--neutral-border)",
+          fg: "var(--neutral-fg)",
         },
       },
     },

@@ -76,6 +76,9 @@ jobs:
       - name: Run Alembic migrations
         run: uv run --directory apps/api alembic upgrade head
 
+      - name: Check Alembic schema alignment
+        run: uv run --directory apps/api alembic check
+
       - name: Seed synthetic PostGIS integration fixtures
         run: uv run --directory apps/api python scripts/seed_integration_db.py
 

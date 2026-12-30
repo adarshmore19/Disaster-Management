@@ -16,21 +16,203 @@ vi.mock("maplibre-gl", () => {
     getLayer = vi.fn(() => ({ id: "layer" }));
     setLayoutProperty = vi.fn();
     setFilter = vi.fn();
+    getZoom = vi.fn(() => 8.3);
+    flyTo = vi.fn();
+    jumpTo = vi.fn();
     getCanvas = vi.fn(() => ({ style: { cursor: "" } }));
   }
   return {
     Map: MockMap,
     NavigationControl: vi.fn(),
+    ScaleControl: vi.fn(),
     setWorkerUrl: vi.fn(),
   };
 });
 
-function mockGeographyApi(shouldFail = false) {
-  return vi.fn().mockImplementation((input: RequestInfo | URL) => {
-    if (shouldFail) {
+function buildBamniDetail(id = 42, name = "Bamni") {
+  return {
+    id,
+    district_id: 1,
+    taluka_id: 2,
+    name,
+    locality_type: "village",
+    census_2011_code: "541500",
+    census_2001_code: "1645000",
+    lgd_code: null,
+    sub_district_name: "Ballarpur",
+    source_record_id: `datameet-ch-feat-${id}`,
+    reconciliation_status: "unreconciled_no_lgd",
+    is_duplicate_name_in_taluka: false,
+    is_geometry_repaired: false,
+    geometry_repair_note: null,
+    area_sq_km: 4.125,
+    centroid_lat: 19.81,
+    centroid_lon: 79.38,
+    source: {
+      id: "src-1",
+      provider: "DataMeet Community",
+      dataset_name: "Indian Village Boundaries",
+      source_url: "https://example.org",
+      downloaded_at: "2026-12-25T06:00:00Z",
+      retrieval_method: "github_raw_https",
+      license: "ODbL",
+      source_crs: "EPSG:4326",
+      target_crs: "EPSG:32644",
+      dataset_version: "Census-2011",
+      file_checksum: "sha256:abc",
+      geographic_coverage: "Chandrapur",
+      temporal_coverage: "2011",
+      validation_status: "validated",
+      record_count: 1886,
+    },
+    geometry: { type: "MultiPolygon", coordinates: [] },
+    features: [
+      {
+        feature_name: "dem_valid_pixel_ratio",
+        feature_value: 1.0,
+        unit: "ratio",
+        source_dataset: "Copernicus DEM",
+        source_id: "src-dem",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "elevation_mean_m",
+        feature_value: 174.5,
+        unit: "m",
+        source_dataset: "Copernicus DEM",
+        source_id: "src-dem",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "elevation_min_m",
+        feature_value: 170.0,
+        unit: "m",
+        source_dataset: "Copernicus DEM",
+        source_id: "src-dem",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "elevation_max_m",
+        feature_value: 181.0,
+        unit: "m",
+        source_dataset: "Copernicus DEM",
+        source_id: "src-dem",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "elevation_range_m",
+        feature_value: 11.0,
+        unit: "m",
+        source_dataset: "Copernicus DEM",
+        source_id: "src-dem",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "slope_mean_deg",
+        feature_value: 1.42,
+        unit: "deg",
+        source_dataset: "Copernicus DEM",
+        source_id: "src-dem",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "low_elevation_fraction",
+        feature_value: 1.0,
+        unit: "ratio",
+        source_dataset: "Copernicus DEM",
+        source_id: "src-dem",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "dist_nearest_classified_river_m",
+        feature_value: 620.0,
+        unit: "m",
+        source_dataset: "HydroRIVERS",
+        source_id: "src-riv",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "dist_nearest_mainstem_river_m",
+        feature_value: 620.0,
+        unit: "m",
+        source_dataset: "HydroRIVERS",
+        source_id: "src-riv",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "worldcover_valid_pixel_ratio",
+        feature_value: 1.0,
+        unit: "ratio",
+        source_dataset: "ESA WorldCover",
+        source_id: "src-wc",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "landcover_cropland_frac",
+        feature_value: 0.75,
+        unit: "ratio",
+        source_dataset: "ESA WorldCover",
+        source_id: "src-wc",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+      {
+        feature_name: "landcover_tree_cover_frac",
+        feature_value: 0.25,
+        unit: "ratio",
+        source_dataset: "ESA WorldCover",
+        source_id: "src-wc",
+        processing_timestamp: "2026-12-25T07:30:00Z",
+        processing_version: "phase1_2_v1",
+        validity_status: "valid",
+        metadata_json: {},
+      },
+    ],
+    latest_reconciliation_decision: null,
+  };
+}
+
+function mockGeographyApi(options?: { shouldFailAll?: boolean; failRastersOnly?: boolean }) {
+  return vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+    if (options?.shouldFailAll) {
       return Promise.reject(new TypeError("network failure"));
     }
     const url = String(input);
+    if (options?.failRastersOnly && url.includes("/geography/rasters")) {
+      return Promise.resolve(new Response(JSON.stringify({ error: { message: "Rasters offline" } }), { status: 503 }));
+    }
     if (url.includes("/geography/districts")) {
       return Promise.resolve(
         new Response(
@@ -52,183 +234,7 @@ function mockGeographyApi(shouldFail = false) {
       );
     }
     if (url.includes("/geography/localities/42")) {
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            id: 42,
-            district_id: 1,
-            taluka_id: 2,
-            name: "Bamni",
-            locality_type: "village",
-            census_2011_code: "541500",
-            census_2001_code: "1645000",
-            lgd_code: null,
-            sub_district_name: "Ballarpur",
-            source_record_id: "datameet-ch-feat-42",
-            reconciliation_status: "unreconciled_no_lgd",
-            is_duplicate_name_in_taluka: false,
-            is_geometry_repaired: false,
-            geometry_repair_note: null,
-            area_sq_km: 4.125,
-            centroid_lat: 19.81,
-            centroid_lon: 79.38,
-            source: {
-              id: "src-1",
-              provider: "DataMeet Community",
-              dataset_name: "Indian Village Boundaries",
-              source_url: "https://example.org",
-              downloaded_at: "2026-12-25T06:00:00Z",
-              retrieval_method: "github_raw_https",
-              license: "ODbL",
-              source_crs: "EPSG:4326",
-              target_crs: "EPSG:32644",
-              dataset_version: "Census-2011",
-              file_checksum: "sha256:abc",
-              geographic_coverage: "Chandrapur",
-              temporal_coverage: "2011",
-              validation_status: "validated",
-              record_count: 1886,
-            },
-            geometry: { type: "MultiPolygon", coordinates: [] },
-            features: [
-              {
-                feature_name: "dem_valid_pixel_ratio",
-                feature_value: 1.0,
-                unit: "ratio",
-                source_dataset: "Copernicus DEM",
-                source_id: "src-dem",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "elevation_mean_m",
-                feature_value: 174.5,
-                unit: "m",
-                source_dataset: "Copernicus DEM",
-                source_id: "src-dem",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "elevation_min_m",
-                feature_value: 170.0,
-                unit: "m",
-                source_dataset: "Copernicus DEM",
-                source_id: "src-dem",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "elevation_max_m",
-                feature_value: 181.0,
-                unit: "m",
-                source_dataset: "Copernicus DEM",
-                source_id: "src-dem",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "elevation_range_m",
-                feature_value: 11.0,
-                unit: "m",
-                source_dataset: "Copernicus DEM",
-                source_id: "src-dem",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "slope_mean_deg",
-                feature_value: 1.42,
-                unit: "deg",
-                source_dataset: "Copernicus DEM",
-                source_id: "src-dem",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "low_elevation_fraction",
-                feature_value: 1.0,
-                unit: "ratio",
-                source_dataset: "Copernicus DEM",
-                source_id: "src-dem",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "dist_nearest_classified_river_m",
-                feature_value: 620.0,
-                unit: "m",
-                source_dataset: "HydroRIVERS",
-                source_id: "src-riv",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "dist_nearest_mainstem_river_m",
-                feature_value: 620.0,
-                unit: "m",
-                source_dataset: "HydroRIVERS",
-                source_id: "src-riv",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "worldcover_valid_pixel_ratio",
-                feature_value: 1.0,
-                unit: "ratio",
-                source_dataset: "ESA WorldCover",
-                source_id: "src-wc",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "landcover_cropland_frac",
-                feature_value: 0.75,
-                unit: "ratio",
-                source_dataset: "ESA WorldCover",
-                source_id: "src-wc",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-              {
-                feature_name: "landcover_tree_cover_frac",
-                feature_value: 0.25,
-                unit: "ratio",
-                source_dataset: "ESA WorldCover",
-                source_id: "src-wc",
-                processing_timestamp: "2026-12-25T07:30:00Z",
-                processing_version: "phase1_2_v1",
-                validity_status: "valid",
-                metadata_json: {},
-              },
-            ],
-            latest_reconciliation_decision: null,
-          }),
-          { status: 200 }
-        )
-      );
+      return Promise.resolve(new Response(JSON.stringify(buildBamniDetail(42, "Bamni")), { status: 200 }));
     }
     if (url.includes("/geography/localities")) {
       return Promise.resolve(
@@ -354,12 +360,56 @@ function mockGeographyApi(shouldFail = false) {
         )
       );
     }
+    if (url.includes("/geography/reconciliation/decisions/10") && init?.method === "POST") {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            id: 10,
+            run_id: "run-1",
+            locality_id: 42,
+            locality_name: "Bamni",
+            sub_district_name: "Ballarpur",
+            census_2011_code: "541500",
+            assigned_lgd_code: "541500",
+            match_category: "exact",
+            candidate_lgd_code: "541500",
+            candidate_village_name: "Bamni",
+            candidate_sub_district: "Ballarpur",
+            matching_rule: "census_code",
+            decision_status: "confirmed",
+            decided_by: "console_operator",
+            decided_at: "2026-12-30T10:00:00Z",
+            decision_note: "Operator confirm via console review",
+          }),
+          { status: 200 }
+        )
+      );
+    }
     if (url.includes("/geography/reconciliation/decisions")) {
       return Promise.resolve(
         new Response(
           JSON.stringify({
-            items: [],
-            pagination: { total: 0, limit: 15, offset: 0 },
+            items: [
+              {
+                id: 10,
+                run_id: "run-1",
+                locality_id: 42,
+                locality_name: "Bamni",
+                sub_district_name: "Ballarpur",
+                census_2011_code: "541500",
+                assigned_lgd_code: null,
+                match_category: "probable",
+                candidate_lgd_code: "541500",
+                candidate_village_name: "Bamni",
+                candidate_sub_district: "Ballarpur",
+                matching_rule: "name_taluka",
+                decision_status: "pending_review",
+                decided_by: null,
+                decided_at: null,
+                decision_note: null,
+              },
+            ],
+            pagination: { total: 1, limit: 15, offset: 0 },
           }),
           { status: 200 }
         )
@@ -437,28 +487,56 @@ function mockGeographyApi(shouldFail = false) {
 
 describe("GeographyWorkspace GIS Map & Inspector", () => {
   afterEach(() => {
+    window.history.replaceState(null, "", "/");
     vi.restoreAllMocks();
   });
 
-  it("uses Locality polygons label, toggles attributed/unclassified rivers, and inspects terrain/land-cover features", async () => {
-    vi.stubGlobal("fetch", mockGeographyApi(false));
+  it("uses Locality polygons label, directory count, quick filters, tabs, and inspects terrain/land-cover features", async () => {
+    const fetchMock = mockGeographyApi();
+    vi.stubGlobal("fetch", fetchMock);
     render(<GeographyWorkspace />);
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /Bamni/i })).toBeInTheDocument();
     });
 
+    expect(await screen.findByText(/Crosshair active/i)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /Locality polygons \(1\)/i })).toBeChecked();
-    expect(screen.getByText(/Crosshair active/i)).toBeInTheDocument();
+    expect(screen.getByText("Showing 1 of 1")).toBeInTheDocument();
     expect(screen.getByText("BLOCKED_CAPTCHA_MANUAL_EXPORT_REQUIRED")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Download Report \(CSV\)/i })).toHaveAttribute(
       "href",
       expect.stringContaining("/api/v1/geography/reconciliation/report?format=csv")
     );
 
-    expect(screen.getByText("VERIFIED CWC")).toBeInTheDocument();
+    // Confirm LGD candidate action submits POST decision
+    const confirmBtn = screen.getByRole("button", { name: "Confirm" });
+    fireEvent.click(confirmBtn);
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("/api/v1/geography/reconciliation/decisions/10"),
+        expect.objectContaining({ method: "POST" })
+      );
+    });
+
+    // Quick filter Unnamed hides Bamni, All restores it
+    fireEvent.click(screen.getByRole("button", { name: "Unnamed" }));
+    expect(screen.getByText("Showing 0 of 0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByText("Showing 1 of 1")).toBeInTheDocument();
+
+    const stationsTab = screen.getByRole("tab", { name: /Monitoring Stations/i });
+    fireEvent.click(stationsTab);
+    expect(await screen.findByText("VERIFIED CWC")).toBeInTheDocument();
     expect(screen.getByText("UNVERIFIED LOCATION")).toBeInTheDocument();
     expect(screen.getByText(/NULL \(not plotted\)/i)).toBeInTheDocument();
+
+    const sourcesTab = screen.getByRole("tab", { name: /Rasters & Data Sources/i });
+    fireEvent.click(sourcesTab);
+    expect(sourcesTab).toHaveAttribute("aria-selected", "true");
+    expect(
+      await screen.findByRole("heading", { name: /Registered Data Sources & Raster Derivatives/i })
+    ).toBeInTheDocument();
 
     const attributedRiversCb = screen.getByRole("checkbox", { name: /Attributed Rivers/i });
     const unclassifiedRiversCb = screen.getByRole("checkbox", { name: /Unclassified Rivers/i });
@@ -479,8 +557,18 @@ describe("GeographyWorkspace GIS Map & Inspector", () => {
     });
   });
 
-  it("renders accessible error state when geography API is unavailable", async () => {
-    vi.stubGlobal("fetch", mockGeographyApi(true));
+  it("keeps GIS map usable when secondary endpoints fail (Promise.allSettled resilience)", async () => {
+    vi.stubGlobal("fetch", mockGeographyApi({ failRastersOnly: true }));
+    render(<GeographyWorkspace />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Bamni/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/Raster catalog unavailable/i);
+  });
+
+  it("renders accessible error state when all geography endpoints fail", async () => {
+    vi.stubGlobal("fetch", mockGeographyApi({ shouldFailAll: true }));
     render(<GeographyWorkspace />);
 
     await waitFor(() => {

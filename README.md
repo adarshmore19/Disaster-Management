@@ -1,8 +1,8 @@
-# District Flood Action Console
+# SentinelAI · Chandrapur Flood Action Console
 
-> **Project status:** Phase 0 + 0.1 + 1.1 complete (Chandrapur PostGIS geography, GIS API, and MapLibre console active)  
-> **Current phase:** Phase 1 — district-level riverine Flood Action Console (Pilot: **Chandrapur, Maharashtra** — Godavari basin: Wardha, Wainganga, Erai)  
-> **Long-term vision:** India-wide, multi-hazard disaster management ecosystem
+> **Project status:** Phases A, B, C & D implemented and verified (Hybrid Python + Rust PyO3 kernels, Event ML Pipeline, Chandrapur Flood Digital Twin, and Emergency Operations / RBAC Coordination)  
+> **Current phase:** Phase D Complete — pilot platform for **Chandrapur, Maharashtra** (Godavari basin: Wardha, Wainganga, Erai), ready for verified external dataset ingestion and official district roster provisioning  
+> **Long-term vision:** Multi-hazard, multi-region SentinelAI disaster intelligence and emergency coordination platform
 
 ## 1. Overview
 
@@ -214,12 +214,16 @@ Endpoints available in Phase 1.2:
 - `GET /api/v1/geography/stations` — monitoring station metadata & historical availability (verified coordinates only plotted)
 - `GET /api/v1/geography/data-sources`, `/rasters` — registered data provenance & raster metadata
 - `GET /api/v1/geography/reconciliation/summary`, `/decisions`, `/report?format=json|csv`, `POST /lgd-csv`, `POST /decisions/{id}` — operator-assisted LGD reconciliation workflow
+- `GET /api/v1/hydrometeorology/rainfall`, `/hydrology`, `/flood-events`, `/satellite-scenes`, `/data-availability` — read-only, paginated hydrometeorological and event provenance endpoints (returning `0` observations until external IMD/GPM/CWC/DDMA datasets are ingested)
+- `GET /api/v1/predictions/readiness`, `/runs`, `/dataset/{event_id}`, `/events/{event_id}`, `/events/{event_id}/localities/{locality_id}`, `POST /runs/train`, `POST /events/{event_id}/score` — Phase B event-specific flood impact dataset, leakage-checked training, and calibrated scoring APIs
+- `GET /api/v1/digital-twin/state`, `/localities/overlay`, `/localities/{id}`, `/events/{id}/timeline`, `POST /simulation/evaluate` — Phase C Chandrapur 12-layer digital twin, Rust D8 HAND overlay, dossier, and hydraulic readiness APIs
 
-### Acquiring & importing Chandrapur GIS data and Phase 1.2 features
+### Acquiring & importing Chandrapur GIS data and Phase 1.2 + HAND features
 
 ```bash
 uv run --directory apps/api python ../../scripts/ingest_chandrapur_gis.py
 uv run --directory apps/api python ../../scripts/extract_chandrapur_features.py
+uv run --directory apps/api python ../../scripts/extract_hand_and_benchmark.py
 ```
 
 ### Running the frontend (`apps/web`)
@@ -229,18 +233,31 @@ pnpm install
 pnpm --filter flood-action-console-web dev
 ```
 
-Open `http://localhost:3000` for Operations Overview and `http://localhost:3000/map` for the interactive Chandrapur GIS Operations Map (MapLibre GL JS). The Phase 1.1 dashboard renders live PostGIS geography without fabricating flood risk scores.
+Open `http://localhost:3000` (Overview), `/operations` (Emergency Command & Auth), `/incidents`, `/shelters`, `/resources`, `/assignments`, `/road-closures`, `/audit`, `/digital-twin`, `/predictions`, and `/map`.
+
+Seed local RBAC staff accounts (`admin`, `ddma_officer`, `control_room_operator`, `field_responder`, `ngo_coordinator`, `audit_reviewer`) cleanly via CLI:
+
+```bash
+uv run --directory apps/api python ../../scripts/bootstrap_ops_users.py
+```
 
 ### Running tests and checks
+
+Rust workspace:
+
+```bash
+cargo fmt --manifest-path apps/api/rust/Cargo.toml --all -- --check
+cargo clippy --manifest-path apps/api/rust/Cargo.toml --workspace --all-targets --all-features -- -D warnings
+cargo test --manifest-path apps/api/rust/Cargo.toml --workspace
+```
 
 Backend:
 
 ```bash
 uv run --directory apps/api ruff check .
-uv run --directory apps/api mypy app
-uv run --directory apps/api pytest -m "not integration" -v
-# Requires live PostgreSQL + PostGIS and DATABASE_URL:
-uv run --directory apps/api pytest -m integration -v
+uv run --directory apps/api mypy .
+uv run --directory apps/api alembic check
+uv run --directory apps/api pytest -v
 ```
 
 Frontend:
@@ -260,24 +277,16 @@ uv run --directory apps/api python ../../scripts/smoke_check.py
 
 ## 12. Repository documentation
 
-- [`docs/AGENT.md`](docs/AGENT.md): instructions and boundaries for coding agents.
-- [`docs/COSTCUT.md`](docs/COSTCUT.md): compact context and token-saving rules.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): technical architecture and component boundaries.
-- [`docs/SYSTEMDESIGN.md`](docs/SYSTEMDESIGN.md): workflows, data concepts, interfaces and non-functional requirements.
-- [`docs/DESIGN.md`](docs/DESIGN.md): mandatory frontend design system and UI quality standard.
-- [`docs/INFO.md`](docs/INFO.md): project memory, decisions, change log and current unknowns.
-- [`docs/DATA_SOURCE_REGISTER.md`](docs/DATA_SOURCE_REGISTER.md): Chandrapur pilot data availability register, licences, and verification statuses.
-- [`docs/GIS_DATA_PIPELINE.md`](docs/GIS_DATA_PIPELINE.md): Phase 1.1 Chandrapur GIS ingestion, checksums, geometry repairs, and reconciliation report.
-- [`docs/GEOGRAPHIC_DATA_QUALITY.md`](docs/GEOGRAPHIC_DATA_QUALITY.md): Phase 1.2 LGD reconciliation workflow, river attribution, station quality, and extracted terrain/land-cover features.
-- [`docs/CI_INTEGRATION_TESTING.md`](docs/CI_INTEGRATION_TESTING.md): CI PostGIS seeding and isolated integration testing architecture.
-- [`docs/INDEX.md`](docs/INDEX.md): documentation index inside `docs/`.
+- [`design.md`](design.md): authoritative SentinelAI visual & interaction design system (`Geist` + `Geist Mono`, Control-Room Dark + Daylight Light, GIS conventions, phase-gated IA).
+- [`docs/SYSTEM_ARCHITECTURE.md`](docs/SYSTEM_ARCHITECTURE.md), [`docs/RUST_ARCHITECTURE.md`](docs/RUST_ARCHITECTURE.md), and [`docs/RUST_INTEGRATION_DECISIONS.md`](docs/RUST_INTEGRATION_DECISIONS.md): hybrid Python + Rust PyO3 + PostGIS + Next.js architecture & benchmarks.
+- [`docs/PHASE_A_COMPLETION_REPORT.md`](docs/PHASE_A_COMPLETION_REPORT.md), [`docs/PHASE_B_COMPLETION_REPORT.md`](docs/PHASE_B_COMPLETION_REPORT.md), [`docs/PHASE_C_COMPLETION_REPORT.md`](docs/PHASE_C_COMPLETION_REPORT.md), and [`docs/PHASE_D_COMPLETION_REPORT.md`](docs/PHASE_D_COMPLETION_REPORT.md): phase completion reports and verification evidence.
+- [`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md) and [`docs/REMAINING_PROJECT_ROADMAP.md`](docs/REMAINING_PROJECT_ROADMAP.md): persisted Chandrapur datasets vs verified external blockers and next milestones.
+- [`docs/AGENT.md`](docs/AGENT.md), [`docs/COSTCUT.md`](docs/COSTCUT.md), [`docs/INFO.md`](docs/INFO.md), [`docs/INDEX.md`](docs/INDEX.md): engineering rules, decision history, and full doc index.
 
 ## 13. Current status and known limitations
 
-- **Phase 0, 0.1, 1.0, 1.1 & 1.2 status:** FastAPI backend, Next.js + MapLibre console, PostgreSQL `16.4` + PostGIS `3.4` (`EPSG:32644` with GiST indexes), Chandrapur administrative geography (`1` district, `15` talukas, `1,886` locality polygons), operator-assisted LGD reconciliation workflow, `6,160` DAG-attributed HydroRIVERS segments (`2,261` local + `3,899` upstream catchment), `4` enriched monitoring station records, `33,948` provenance-tracked terrain/proximity/WorldCover rows (`locality_features`), and updated `/map` console are implemented and tested.
-- **Domain & data limitations:** Official LGD bulk download is CAPTCHA-gated (`lgd_code` remains `NULL` until an operator uploads/exports `lgd_chandrapur_villages.csv`); `Ghugus` and `Ashti` station coordinates and `Erai` tributary naming remain unverified; **village-level historical flood labels**, **post-2013/2020 CWC gauge series**, **live forecast feeds**, authentication/RBAC, and ML flood models are not yet implemented. Real emergencies must continue to go to **112**.
-
-**Next action:** Begin **Phase 1.3: Hydro-Met Observations, Rainfall & Historical Flood Label Pipeline** (or upload an officially exported LGD village CSV) while pursuing CWC/NWIC/DDMA/Google Flood Hub access requests.
+- **Phases A, B, C & D status:** Hybrid `FastAPI` + `PostGIS 3.4` (`Alembic 0006_phase_d_operations_rbac`) + `Rust PyO3` kernels (`18/18` Rust tests passing; `9,430` real HAND rows across `1,886` localities), event-specific ML pipeline & explainer, 12-layer Flood Digital Twin with Phase D operational overlays, and authenticated 6-role RBAC Emergency Operations Console (`/operations`, `/incidents`, `/shelters`, `/resources`, `/assignments`, `/road-closures`, `/audit` + DB-triggered immutable `audit_events`) are implemented and verified (`60/60` backend tests, `21/21` frontend Vitest tests, Playwright live 13-step E2E workflow).
+- **Domain & data limitations:** Official LGD bulk download is CAPTCHA-gated; `weather_observations`, `hydrological_observations`, dated Chandrapur `flood_events`, verified village-level `locality_flood_labels`, verified `shelters` / `response_resources` / `road_closures`, and hydraulic bathymetry/rating curves remain `0` rows awaiting verified external acquisition (`can_train_supervised_model=false`, `can_run_physical_simulation=false`). Real emergencies must continue to go to **112**.
 
 ---
 

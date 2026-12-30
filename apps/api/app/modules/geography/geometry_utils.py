@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
+import shapely
 from pyproj import CRS, Transformer
 from shapely.geometry import (
     GeometryCollection,
@@ -18,7 +20,6 @@ from shapely.geometry import (
     Polygon,
 )
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import transform
 from shapely.validation import explain_validity, make_valid
 
 ExpectedGeometryKind = Literal["polygon", "line", "point"]
@@ -86,6 +87,20 @@ def _coerce_geometry_family(
     raise GeometryValidationError(f"Expected point geometry, got {geom.geom_type}")
 
 
+def reproject_geometry(geom: BaseGeometry, transformer: Transformer) -> BaseGeometry:
+    """Reproject a Shapely geometry using Shapely 2.x coordinate transformation."""
+
+    def _transform_coords(coords: np.ndarray) -> np.ndarray:
+        if coords.size == 0:
+            return coords
+        xs, ys = transformer.transform(coords[:, 0], coords[:, 1])
+        if coords.shape[1] > 2:
+            return np.column_stack([xs, ys, coords[:, 2:]])
+        return np.column_stack([xs, ys])
+
+    return shapely.transform(geom, _transform_coords, include_z=geom.has_z)
+
+
 def validate_and_reproject_geometry(
     geom: BaseGeometry | None,
     source_crs: str,
@@ -129,7 +144,7 @@ def validate_and_reproject_geometry(
     dst = CRS.from_user_input(target_crs)
     if src != dst:
         transformer = Transformer.from_crs(src, dst, always_xy=True)
-        working = transform(transformer.transform, working)
+        working = reproject_geometry(working, transformer)
         working = _coerce_geometry_family(working, expected_kind)
 
     tminx, tminy, tmaxx, tminy2 = working.bounds

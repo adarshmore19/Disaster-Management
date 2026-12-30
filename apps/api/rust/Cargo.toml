@@ -1,0 +1,19 @@
+[workspace]
+members = [
+  "sentinelai-kernel-common",
+  "sentinelai-hand-kernel",
+  "sentinelai-river-network-kernel",
+  "satellite_kernel",
+  "sentinelai-aggregation-kernel",
+  "config",
+]
+resolver = "2"
+
+[profile.dev]
+opt-level = "z"
+debug = true
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

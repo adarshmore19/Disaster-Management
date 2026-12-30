@@ -1,0 +1,68 @@
+name: Rust Kernels CI
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "apps/api/rust/**"
+      - "apps/api/pyproject.toml"
+      - "apps/api/rust-toolchain.toml"
+      - "apps/api/tests/test_rust_kernels.py"
+      - ".github/workflows/rust-kernels.yml"
+  pull_request:
+    paths:
+      - "apps/api/rust/**"
+      - "apps/api/pyproject.toml"
+      - "apps/api/rust-toolchain.toml"
+      - "apps/api/tests/test_rust_kernels.py"
+      - ".github/workflows/rust-kernels.yml"
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  rust-and-pyo3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/api/rust
+
+      - name: Rust formatting check
+        working-directory: apps/api/rust
+        run: cargo fmt --all -- --check
+
+      - name: Rust Clippy check
+        working-directory: apps/api/rust
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Rust unit tests
+        working-directory: apps/api/rust
+        run: cargo test --workspace
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python dependencies
+        run: uv sync --directory apps/api
+
+      - name: Build & install PyO3 extensions via maturin
+        run: |
+          VIRTUAL_ENV="${{ github.workspace }}/apps/api/.venv" uv run --directory apps/api maturin develop --release -m rust/sentinelai-hand-kernel/Cargo.toml
+          VIRTUAL_ENV="${{ github.workspace }}/apps/api/.venv" uv run --directory apps/api maturin develop --release -m rust/sentinelai-river-network-kernel/Cargo.toml
+
+      - name: Run Python-Rust integration & parity tests
+        run: uv run --directory apps/api pytest tests/test_rust_kernels.py -v

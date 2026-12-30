@@ -1,0 +1,296 @@
+{
+  "consensus_priorities": [
+    {
+      "rank": 1,
+      "kernel": "HAND Computation (hand_kernel)",
+      "location": "apps/api/app/modules/hydrometeorology/hand_kernel/",
+      "rationale": "Highest ROI: replaces 500ms Python loop with 5ms SIMD-accelerated pass; critical for flood forecasting SLA (<100ms p99). Directly enables ML Engineer's 'HAND as feature' requirement with zero leakage risk (deterministic, pure function). GIS Architect confirmed raster strategy alignment (COG/GeoTIFF input, single-pass D8 flow).",
+      "dependencies": ["raster_utils.py (GDAL warp)", "geometry_utils.py (CRS transform)"],
+      "estimated_speedup": "100x",
+      "ffi_boundary": "numpy array (float32) -> *mut f32 + stride; zero-copy via PyO3 Buffer Protocol"
+    },
+    {
+      "rank": 2,
+      "kernel": "River Network Topology (river_network_kernel)",
+      "location": "apps/api/app/modules/hydrometeorology/river_network_kernel/",
+      "rationale": "Enables graph-based upstream aggregation (ML Engineer's 'upstream features'); replaces recursive CTE + Python post-process. GIS Architect validated Strahler ordering correctness and spatial index (R-tree) integration. Required for real-time catchment delineation (<50ms).",
+      "dependencies": ["queries.py (ST_Intersects)", "lgd_service.py (admin boundaries)"],
+      "estimated_speedup": "50x",
+      "ffi_boundary": "Arrow RecordBatch (linestring geometries + attributes) -> Rust Arrow2; zero-copy via PyArrow C Data Interface"
+    },
+    {
+      "rank": 3,
+      "kernel": "Geometry Validation & Repair (geometry_kernel)",
+      "location": "apps/api/app/modules/geography/geometry_kernel/",
+      "rationale": "Security Engineer flagged parser safety (GEOS/wkb); GIS Architect requires 'makeValid' + precision reduction before indexing. Eliminates 15% ingestion failures from invalid rings. Frontend Architect needs valid MVT geometries (no self-intersections).",
+      "dependencies": ["geometry_utils.py (shapely)", "ingest.py (GDAL)"],
+      "estimated_speedup": "20x",
+      "ffi_boundary": "WKB bytes -> Rust geo-types (geo::Geometry) -> WKB bytes; PyO3 bytes::Bytes"
+    },
+    {
+      "rank": 4,
+      "kernel": "Spatial Aggregation (aggregation_kernel)",
+      "location": "apps/api/app/modules/geography/aggregation_kernel/",
+      "rationale": "GIS Architect's 'aggregation correctness' (mass-preserving areal interpolation). Backend Architect's transaction boundary: read-only, idempotent, parallelizable. ML Engineer needs district-level rollups for training features.",
+      "dependencies": ["queries.py (ST_Union, ST_Intersection)", "districts/__init__.py"],
+      "estimated_speedup": "30x",
+      "ffi_boundary": "Arrow RecordBatch (polygon + weight) -> Arrow2; output Arrow RecordBatch"
+    },
+    {
+      "rank": 5,
+      "kernel": "Raster Statistics (raster_stats_kernel)",
+      "location": "apps/api/app/modules/hydrometeorology/raster_stats_kernel/",
+      "rationale": "GIS Architect's raster strategy (COG tiling, overview levels). ML Engineer needs zonal stats for feature pipeline. Replaces rasterio + numpy loops.",
+      "dependencies": ["raster_utils.py (GDAL)", "ingest.py"],
+      "estimated_speedup": "40x",
+      "ffi_boundary": "GDAL dataset handle (opaque) -> Rust gdal-sys; or COG byte ranges -> Rust geotiff crate"
+    },
+    {
+      "rank": 6,
+      "kernel": "CRS Transform Pipeline (crs_kernel)",
+      "location": "apps/api/app/modules/geography/crs_kernel/",
+      "rationale": "GIS Architect: single source of truth for EPSG:4326 <-> EPSG:3857 <-> UTM zones. Eliminates PROJ string drift. Frontend Architect: MVT tiles require 3857; ingestion uses 4326.",
+      "dependencies": ["geometry_utils.py (pyproj)", "queries.py"],
+      "estimated_speedup": "10x",
+      "ffi_boundary": "Coordinate arrays (f64[2][]) -> Rust proj crate; PyO3 Buffer Protocol"
+    },
+    {
+      "rank": 7,
+      "kernel": "Weather Interpolation (weather_interp_kernel)",
+      "location": "apps/api/app/modules/hydrometeorology/weather_interp_kernel/",
+      "rationale": "Frontend Architect: WeatherChart needs <100ms IDW/kriging for 10k stations. ML Engineer: leakage prevention (temporal split in Rust). Backend Architect: read-only, cacheable.",
+      "dependencies": ["hydrometeorology.py (xarray)", "queries.py (ST_DWithin)"],
+      "estimated_speedup": "25x",
+      "ffi_boundary": "Arrow RecordBatch (station_id, lat, lon, value, timestamp) -> Arrow2"
+    }
+  ],
+  "unified_architecture": {
+    "ffi_layer": "PyO3 + maturin (pyproject.toml: maturin>=1.6, pyo3>=0.21)",
+    "data_transfer_strategy": {
+      "primary": "Apache Arrow (Arrow2 / PyArrow C Data Interface) for tabular/geometric batches — zero-copy, schema-validated, supports nested geometries",
+      "fallback": "NumPy Buffer Protocol (PyO3::PyArray) for dense rasters (HAND, raster stats) — contiguous float32/float64, stride-aware",
+      "geometry": "WKB (EWKB for SRID) via geo-types + wkb crate — compact, streaming, PostGIS-compatible",
+      "metadata": "JSON-serialized pydantic models (kernel config, CRS specs) passed as PyO3::PyDict"
+    },
+    "session_handling": {
+      "pattern": "Request-scoped Rust contexts (no long-lived state). Each kernel call: `KernelContext::new(config) -> Result<KernelOutput, KernelError>`",
+      "connection_pooling": "None in Rust — DB connections stay in Python (SQLAlchemy asyncpg). Rust receives pre-fetched Arrow RecordBatches or WKB blobs.",
+      "thread_safety": "Kernels are `Send + Sync`; maturin builds `cdylib` with `pyo3::prelude::*`. Python GIL released during compute via `Python::allow_threads(|| { ... })`."
+    },
+    "transaction_boundaries": {
+      "principle": "Rust kernels are pure functions — no DB writes, no side effects. All mutations in Python layer (SQLAlchemy unit of work).",
+      "read_pattern": "Python: BEGIN -> SELECT -> Arrow Batch -> Rust kernel -> Result -> COMMIT/ROLLBACK",
+      "write_pattern": "Python: UPSERT results from Rust (e.g., HAND raster tiles, aggregated features). Rust never touches transactions.",
+      "idempotency": "Kernels deterministic given same input bytes + config hash. Config hash stored with output for cache invalidation."
+    },
+    "error_propagation": {
+      "rust_side": "KernelError enum (InvalidInput, ComputationFailed, ResourceExhausted, ConfigError) with `thiserror`, implements `std::error::Error`",
+      "pyo3_bridge": "`#[pyo3(exception)]` maps each variant to custom Python exception subclassing `RuntimeError`",
+      "python_side": "Catch in service layer, enrich with request_id, log structured (tracing), return 422/503 via FastAPI exception handlers",
+      "observability": "Each kernel emits `tracing::info!(kernel, duration_ms, input_bytes, output_bytes)` — ingested by OpenTelemetry"
+    },
+    "config_strategy": {
+      "kernel_config": "TOML files per kernel (e.g., hand_kernel/config.toml: `d8_neighbors=8, nodata=-9999, output_dtype=f32`). Loaded once at process start via `config::Config` crate.",
+      "runtime_params": "Passed per-call via PyO3 dict (e.g., `{'bbox': [..], 'resolution': 30}`). Validated by Rust `serde::Deserialize` + `validator` crate.",
+      "versioning": "Config schema version in TOML; Python stores `config_hash` with outputs. Mismatch -> recompute."
+    }
+  },
+  "cross_cutting_concerns": {
+    "crs_geometry_format": {
+      "canonical_crs": "EPSG:4326 (WGS84) for storage/API; EPSG:3857 (Web Mercator) for MVT tiles; UTM zone per-district for HAND/raster",
+      "geometry_encoding": "PostGIS EWKB (SRID embedded) in DB; Arrow Extension Type `geoarrow.wkb` in Rust/Python interchange; GeoJSON only at API boundary",
+      "validation_pipeline": "Ingest: GDAL -> WKB -> geometry_kernel.makeValid(precision=1e-6) -> WKB -> PostGIS. API: ST_AsMVTGeom(3857) -> MVT.",
+      "precision_model": "Fixed 1e-6 degrees (~0.11m) for 4326; 0.01m for 3857. Enforced in geometry_kernel, not Python."
+    },
+    "error_handling": {
+      "hierarchy": "KernelError (Rust) -> PyKernelError (PyO3) -> FastAPI HTTPException (422/500/503)",
+      "retry_policy": "ResourceExhausted (OOM, thread pool) -> 503 + Retry-After; others -> 422/500 no retry",
+      "context_enrichment": "Middleware adds request_id, user_id, kernel_name, input_hash to every error log",
+      "dead_letter": "Failed kernel inputs (WKB/Arrow) persisted to `kernel_dlq` table for replay/debug"
+    },
+    "testing": {
+      "unit_rust": "cargo test per kernel (property-based: proptest for geometry invariants, D8 flow conservation)",
+      "integration_python": "pytest with `pyo3-test` fixture; compare Rust vs Python reference outputs (numpy.allclose rtol=1e-5)",
+      "property_tests": "GIS: area preservation, topology validity, CRS round-trip. ML: feature determinism, no leakage (temporal split)",
+      "benchmarks": "criterion.rs per kernel (p50, p95, p99 latency; throughput MB/s). CI gate: p99 < 100ms for HAND, < 50ms for river network",
+      "fixtures": "Shared test data in `tests/fixtures/` (GeoParquet + COG samples). Git LFS for >100MB rasters."
+    },
+    "ci_cd": {
+      "toolchain": "rust-toolchain.toml (stable, components: rustfmt, clippy). maturin-action for PyPI-style wheels.",
+      "matrix": "Linux (x86_64, aarch64) x Python 3.11, 3.12. PostGIS 16 + PG 16 in services.",
+      "stages": "1) cargo check/fmt/clippy 2) cargo test (unit) 3) maturin develop --release 4) pytest (integration) 5) criterion benchmarks (compare to baseline) 6) docker build (multi-arch)",
+      "artifact": "Manylinux2014 wheels uploaded to GitHub Releases / internal PyPI. Tagged `rust-kernels-v{N}`.",
+      "cache": "cargo cache (registry, git, target) + maturin cache (wheels) via GitHub Actions cache v4."
+    },
+    "security": {
+      "memory_safety": "All kernels `#![forbid(unsafe_code)]` except FFI boundary (PyO3 macros, Arrow C Data). Unsafe blocks audited, documented, <50 lines total.",
+      "supply_chain": "cargo-audit + cargo-deny (licenses, bans) in CI. `Cargo.lock` pinned. Dependabot for Rust crates.",
+      "ffi_safety": "PyO3 owns Python object lifetimes. Arrow C Data: Rust owns arrays, Python borrows via `PyArrowArrayStream`. No double-free.",
+      "input_validation": "All WKB/Arrow validated on entry (geo::Geometry::try_from, Arrow schema check). Reject malformed before compute.",
+      "secrets": "Zero secrets in Rust. Config via TOML (non-secret). DB creds only in Python SQLAlchemy URL.",
+      "audit_tooling": "cargo-geiger (unsafe stats), cargo-audit (CVEs), cargo-deny (supply chain). Run weekly scheduled workflow.",
+      "deployment_hardening": "Distroless Docker (gcr.io/distroless/cc-debian12). Non-root UID 10001. Read-only rootfs. Capabilities dropped. seccomp profile.",
+      "parser_safety": "No custom parsers. WKB via `wkb` crate (fuzzed). GeoJSON via `serde_json` + `geojson` crate. COG via `geotiff` crate (bounds-checked)."
+    }
+  },
+  "adr_topics": [
+    "003-rust-kernel-ffi-architecture.md",
+    "004-spatial-data-interchange-format.md",
+    "005-kernel-configuration-versioning.md"
+  ],
+  "implementation_sequence": [
+    {
+      "step": 1,
+      "title": "Toolchain & Workspace Bootstrap",
+      "actions": [
+        "Create `apps/api/rust/Cargo.toml` workspace with members: `hand_kernel`, `river_network_kernel`, `geometry_kernel`, `aggregation_kernel`, `raster_stats_kernel`, `crs_kernel`, `weather_interp_kernel`, `kernel_common`",
+        "Add `rust-toolchain.toml` (channel=stable, components=[rustfmt, clippy])",
+        "Configure `pyproject.toml`: `[tool.maturin]` with `manylinux=2014`, `bindings=pyo3`, `cargo-extra-args=[\"--workspace\"]`",
+        "Add GitHub Actions workflow `.github/workflows/rust-kernels.yml` (matrix, cache, stages per CI/CD above)",
+        "Run `cargo fmt --check && cargo clippy --workspace -- -D warnings` in CI"
+      ],
+      "deliverable": "Clean `cargo build --workspace --release` + `maturin build --release` producing wheels"
+    },
+    {
+      "step": 2,
+      "title": "Kernel Common Infrastructure",
+      "actions": [
+        "Create `kernel_common` crate: `KernelError`, `KernelConfig` trait, `ArrowSchemaValidator`, `WkbValidator`, `tracing` setup",
+        "Define Arrow schema constants (GeoArrow extensions) in `kernel_common/schemas.rs`",
+        "Implement `Python::allow_threads` wrapper macro for GIL release",
+        "Add `config/` directory with `Config.toml` schema per kernel (validated by `validator` crate)",
+        "Write property test harness in `kernel_common/test_utils.rs` (proptest strategies for Geometry, Arrow Batch)"
+      ],
+      "deliverable": "Shared crate compiles, all kernels depend on it, property tests pass"
+    },
+    {
+      "step": 3,
+      "title": "First Kernel: HAND Computation (hand_kernel)",
+      "actions": [
+        "Port `app/modules/hydrometeorology/raster_utils.py::compute_hand` to Rust (D8 flow, priority-flood, SIMD via `packed_simd` or `std::simd`)",
+        "FFI: `pyo3::prelude::PyArray2<f32>` input (DEM), output `PyArray2<f32>` (HAND). Zero-copy via Buffer Protocol.",
+        "Config: `hand_kernel/config.toml` (nodata, neighbor_conn=8, max_iter, output_dtype)",
+        "Unit tests: synthetic DEMs (cone, plane, pit) -> known HAND values. Property: HAND >= 0, monotonic downstream.",
+        "Integration test: `tests/test_hand_integration.py` loads real COG (tests/fixtures/dem_chandrapur.tif), compares Rust vs Python (rtol=1e-4)",
+        "Benchmark: `criterion` bench with 1000x1000, 5000x5000 DEMs. Target p99 < 100ms (5000x5000)."
+      ],
+      "deliverable": "hand_kernel published as wheel, imported in `hydrometeorology.py`, 100x speedup verified"
+    },
+    {
+      "step": 4,
+      "title": "CI/CD Pipeline Hardening",
+      "actions": [
+        "Add `cargo-audit`, `cargo-deny` (licenses: allow MIT/Apache-2.0/BSD, ban GPL), `cargo-geiger` to CI",
+        "Enforce `unsafe_code` forbid in all kernel crates (allow only in `kernel_common::ffi` module)",
+        "Add benchmark regression gate: `criterion` output compared to stored baseline (GitHub Actions artifact), fail if p99 > 110% baseline",
+        "Multi-arch wheel build: `maturin build --release --target x86_64-unknown-linux-gnu --target aarch64-unknown-linux-gnu`",
+        "Publish wheels to GitHub Releases on tag `rust-kernels-v*`; internal PyPI via `twine`",
+        "Dependabot config for Rust (weekly, grouped by crate)"
+      ],
+      "deliverable": "Green CI on main; wheels installable via `pip install --index-url <internal> disaster-rust-kernels==v0.1.0`"
+    },
+    {
+      "step": 5,
+      "title": "Second Kernel: River Network Topology (river_network_kernel)",
+      "actions": [
+        "Implement graph construction from linestrings (Arrow RecordBatch -> petgraph::Graph<_, _, Directed>)",
+        "Strahler ordering (iterative, stack-based, no recursion), upstream accumulation (topological sort)",
+        "Spatial index: R-tree (`rstar` crate) for ST_Intersects acceleration",
+        "FFI: Arrow in/out via PyArrow C Data Interface (zero-copy). Schema: `linestring_wkb, length_m, strahler_order, upstream_area_km2`",
+        "Tests: synthetic river networks (bifurcation, braided). Property: mass conservation, order monotonicity.",
+        "Integration: replace `queries.py::get_upstream_catchment` + Python post-process"
+      ],
+      "deliverable": "river_network_kernel wheel, 50x speedup, enables ML upstream features"
+    },
+    {
+      "step": 6,
+      "title": "Geometry Validation Kernel + CRS Kernel (Parallel)",
+      "actions": [
+        "geometry_kernel: WKB -> geo::Geometry -> makeValid (snap-rounding, precision=1e-6) -> WKB. Use `geo::algorithm::make_valid`",
+        "crs_kernel: `proj` crate for transformations. Batch coordinate transform (f64[2][]). Cache proj contexts per CRS pair.",
+        "Both: Arrow Extension Type `geoarrow.wkb` for geometry columns.",
+        "Integration: geometry_kernel in `ingest.py` (pre-insert); crs_kernel in `geometry_utils.py` + MVT tile generation"
+      ],
+      "deliverable": "Two kernels; ingestion failure rate < 1%; MVT tiles valid"
+    },
+    {
+      "step": 7,
+      "title": "Remaining Kernels (Aggregation, Raster Stats, Weather Interp)",
+      "actions": [
+        "aggregation_kernel: areal interpolation (mass-preserving). Input: source polygons + weights, target polygons. Output: target values.",
+        "raster_stats_kernel: zonal stats (mean, sum, count, min, max, std). COG byte-range reads via `geotiff` + `object_store`.",
+        "weather_interp_kernel: IDW + optional kriging (via `krige` crate). Temporal split enforced in Rust (config: `train_cutoff_timestamp`).",
+        "Each: criterion benchmarks, integration tests vs Python reference, wheel publish"
+      ],
+      "deliverable": "All 7 kernels production-ready; full test suite green"
+    },
+    {
+      "step": 8,
+      "title": "End-to-End Benchmarks & Documentation",
+      "actions": [
+        "Full pipeline benchmark: ingest -> HAND -> river network -> aggregation -> API response (target: p99 < 500ms for district forecast)",
+        "Memory profiling: `valgrind --tool=massif` + `heaptrack` on largest inputs (5000x5000 DEM, 100k river segments)",
+        "Documentation: `docs/rust-kernels/` (architecture, FFI guide, config reference, benchmark results)",
+        "ADR finalization: 003, 004, 005 committed to `docs/adr/`",
+        "Runbook: kernel version rollback, DLQ replay, config hot-reload (SIGHUP)"
+      ],
+      "deliverable": "Production sign-off; monitoring dashboards (latency, error rate, throughput per kernel)"
+    }
+  ],
+  "risks_mitigation": [
+    {
+      "risk": "PyO3 GIL contention under high concurrency (100+ parallel requests)",
+      "likelihood": "Medium",
+      "impact": "High",
+      "mitigation": "1) Release GIL in all compute kernels (`Python::allow_threads`). 2) Use `rayon` thread pool (size=CPU cores) inside Rust, not Python threads. 3) Benchmark with `locust` at 200 RPS; tune `rayon::ThreadPoolBuilder::num_threads`. 4) Fallback: process pool (Python `multiprocessing`) if GIL bounce > 5ms."
+    },
+    {
+      "risk": "Arrow/PyArrow version mismatch between Rust (Arrow2) and Python (PyArrow) causing C Data Interface failures",
+      "likelihood": "Medium",
+      "impact": "High",
+      "mitigation": "1) Pin `arrow2` and `pyarrow` versions in `Cargo.toml` / `pyproject.toml` (e.g., arrow2=0.23, pyarrow=19.0). 2) CI matrix tests both versions. 3) Schema validation on every FFI call (kernel_common::ArrowSchemaValidator). 4) Integration test with `pyarrow.compute` round-trip."
+    },
+    {
+      "risk": "GDAL thread-safety / context leakage when Rust calls gdal-sys (raster_stats_kernel)",
+      "likelihood": "High",
+      "impact": "Medium",
+      "mitigation": "1) Avoid gdal-sys in Rust; use `geotiff` + `object_store` for COG byte-range reads (no GDAL). 2) If GDAL required: single-threaded GDAL context per process, protected by `std::sync::Mutex` in `kernel_common::gdal_context`. 3) Test with `GDAL_NUM_THREADS=1`."
+    },
+    {
+      "risk": "Numerical divergence between Rust (f32 SIMD) and Python (f64 numpy) breaking ML feature parity",
+      "likelihood": "Medium",
+      "impact": "High",
+      "mitigation": "1) Use f64 in Rust for all ML-relevant kernels (HAND, weather_interp, aggregation). f32 only for MVT geometry. 2) Property test: `abs(rust - python) < 1e-6 * max(1, abs(python))`. 3) Store `compute_dtype` in config hash; reject if changed. 4) ML training uses Rust outputs exclusively after cutover."
+    },
+    {
+      "risk": "Large WKB/Arrow payloads causing OOM in Python-Rust boundary (10k+ geometries, 500MB rasters)",
+      "likelihood": "Medium",
+      "impact": "Medium",
+      "mitigation": "1) Streaming: Arrow RecordBatchReader (chunked) instead of single batch. 2) Configurable `max_batch_bytes` (default 64MB) enforced in `kernel_common`. 3) For rasters: tile-based processing (256x256 windows) with overlap. 4) Monitor `tracing` event `input_bytes`; alert if > 100MB."
+    },
+    {
+      "risk": "CRS drift: PROJ database updates changing transformation results silently",
+      "likelihood": "Low",
+      "impact": "High",
+      "mitigation": "1) Vendor PROJ datum grids (`proj-data` crate) in Docker image. 2) Pin PROJ version in `Cargo.toml` (proj=0.30). 3) Regression test: known coordinate pairs -> expected output (stored in `tests/fixtures/crs_golden.json`). 4) CI fails if any golden coordinate shifts > 1mm."
+    },
+    {
+      "risk": "Supply chain compromise via transitive Rust dependency (crates.io typosquatting, malicious publish)",
+      "likelihood": "Low",
+      "impact": "Critical",
+      "mitigation": "1) `cargo-deny` with `allowlist` for every crate (name, version, hash). 2) `cargo-vet` for auditing (import audits from `rust-secure-code` or `mozilla`). 3) No `*` version specs; all deps pinned in `Cargo.lock`. 4) Private crate registry mirror for production builds."
+    },
+    {
+      "risk": "Kernel config schema evolution breaking backward compatibility (stored outputs invalid)",
+      "likelihood": "Medium",
+      "impact": "Medium",
+      "mitigation": "1) Semantic versioning in `config.toml` (`schema_version = 2`). 2) Python stores `config_hash` (blake3 of TOML) with every output. 3) On read: if hash mismatch -> recompute (idempotent). 4) Migration scripts for schema v1->v2 in `kernel_common/migrations/`."
+    },
+    {
+      "risk": "Distroless Docker missing libc symbols for `geotiff` / `proj` (dynamic linking)",
+      "likelihood": "Medium",
+      "impact": "Medium",
+      "mitigation": "1) Build with `cargo-chef` for layer caching. 2) Use `gcr.io/distroless/cc-debian12` (has glibc). 3) `ldd` check in CI: `cargo build --release && ldd target/release/libhand_kernel.so | grep 'not found'`. 4) Static link where possible (`RUSTFLAGS='-C target-feature=+crt-static'`)."
+    }
+  ]
+}
