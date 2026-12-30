@@ -31,6 +31,8 @@ export function IncidentsWorkspaceView() {
   const [lon, setLon] = useState("79.35");
   const [lat, setLat] = useState("19.85");
   const [submitting, setSubmitting] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState<IncidentItem | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
 
   const loadIncidents = useCallback(async () => {
     setLoading(true);
@@ -88,11 +90,16 @@ export function IncidentsWorkspaceView() {
     }
   };
 
-  const handleReject = async (inc: IncidentItem) => {
-    const reason = window.prompt("Enter mandatory rejection reason for audit log:");
-    if (!reason || reason.trim().length < 3) return;
+  const submitReject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectTarget || rejectReason.trim().length < 3) return;
     try {
-      await rejectIncident(inc.id, { reason: reason.trim(), expected_version: inc.version });
+      await rejectIncident(rejectTarget.id, {
+        reason: rejectReason.trim(),
+        expected_version: rejectTarget.version,
+      });
+      setRejectTarget(null);
+      setRejectReason("");
       await loadIncidents();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Rejection failed.");
@@ -347,7 +354,10 @@ export function IncidentsWorkspaceView() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleReject(inc)}
+                            onClick={() => {
+                              setRejectTarget(inc);
+                              setRejectReason("");
+                            }}
                             className="rounded-[3px] border border-danger-border bg-danger-bg px-2 py-1 text-[11px] font-medium text-danger-fg"
                           >
                             Reject
@@ -360,6 +370,39 @@ export function IncidentsWorkspaceView() {
               </tbody>
             </table>
           </div>
+        )}
+        {rejectTarget && (
+          <form
+            onSubmit={(e) => void submitReject(e)}
+            className="mt-4 flex flex-wrap items-center gap-2 rounded-[4px] border border-danger-border bg-danger-bg/40 p-3 text-xs"
+          >
+            <span className="font-medium text-danger-fg">
+              Reject &quot;{rejectTarget.title}&quot;:
+            </span>
+            <input
+              type="text"
+              required
+              minLength={3}
+              aria-label="Mandatory rejection reason"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Enter mandatory audit reason..."
+              className="min-w-[220px] flex-1 rounded-[4px] border border-line bg-surface-raised px-2.5 py-1 text-xs text-ink"
+            />
+            <button
+              type="submit"
+              className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-1 font-medium text-danger-fg"
+            >
+              Confirm Reject
+            </button>
+            <button
+              type="button"
+              onClick={() => setRejectTarget(null)}
+              className="rounded-[4px] border border-line px-2.5 py-1 text-ink-muted"
+            >
+              Cancel
+            </button>
+          </form>
         )}
       </section>
     </motion.div>

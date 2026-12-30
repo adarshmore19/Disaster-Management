@@ -1,4 +1,4 @@
-# SentinelAI System Architecture (Phases A–D)
+# SentinelAI System Architecture (Phases A–D.1)
 
 **Deployment Target:** Chandrapur District, Maharashtra, India (`EPSG:32644` storage / `EPSG:4326` web GeoJSON)  
 **Topology:** Modular Monolith (`FastAPI` + `PostgreSQL/PostGIS`) with in-process **Rust PyO3 extensions** and a **Next.js 15 App Router + MapLibre GL JS** operational console.
@@ -8,25 +8,26 @@
 |                       SentinelAI Web Console (apps/web)                            |
 |  Next.js 15 · TypeScript · Tailwind · design.md (Geist / Motion) · MapLibre GL JS  |
 |  Routes: / · /operations · /incidents · /incidents/[id] · /shelters · /resources   |
-|          /assignments · /road-closures · /digital-twin · /predictions · /map · /audit
+|          /assignments · /road-closures · /imports · /digital-twin · /predictions   |
+|          /map · /audit                                                             |
 +-----------------------------------------+------------------------------------------+
                                           | REST GeoJSON + JSON + HttpOnly Cookie + CSRF
                                           v
 +------------------------------------------------------------------------------------+
 |                    FastAPI Application Service (apps/api)                          |
 |  /api/v1/auth · /incidents · /shelters · /resources · /assignments · /road-closures|
-|  /api/v1/operations · /audit · /geography · /hydrometeorology · /predictions · /digital-twin
-|  Auth: scrypt + SHA-256 cookie sessions + X-CSRF-Token + rate limit + 6-role RBAC |
+|  /api/v1/operations (overview, imports/*, contacts) · /audit · /geography · /hydromet|
+|  Auth: scrypt + SHA-256 cookie sessions + X-CSRF-Token + IP/user rate limit + RBAC |
 +----------+------------------------------+-----------------------------+------------+
            |                              |                             |
            v                              v                             v
 +--------------------+     +--------------------------+     +------------------------+
 | Rust PyO3 Kernels  |     | Python AI & Data Sci     |     | PostgreSQL 16 +        |
 | (apps/api/rust)    |     | (scikit-learn, rasterio, |     | PostGIS 3.4            |
-| • D8 HAND (117x)   |     |  geopandas, joblib)      |     | • Alembic 0001..0006   |
+| • D8 HAND (117x)   |     |  geopandas, joblib)      |     | • Alembic 0001..0007   |
 | • River DAG (petgr)|     | • Temporal/Spatial CV    |     | • GiST spatial indexes |
 | • Grid & SAR crates|     | • Calibration + Drivers  |     | • SELECT FOR UPDATE    |
-|                    |     | • Ops Workflow Services  |     | • Immutable audit_events
+|                    |     | • Ops + Import Services  |     | • Immutable audit_events
 +--------------------+     +--------------------------+     +------------------------+
 ```
 

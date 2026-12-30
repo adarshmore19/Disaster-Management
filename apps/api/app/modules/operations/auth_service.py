@@ -14,6 +14,7 @@ from app.core.auth import (
     ActorContext,
     generate_session_tokens,
     hash_password,
+    hash_token,
     login_rate_limiter,
     permissions_for_role,
     verify_password,
@@ -21,6 +22,7 @@ from app.core.auth import (
 from app.models.operations import UserAccount, UserSession
 from app.modules.operations.common import record_audit_event
 from app.schemas.operations import (
+    ResponderRosterItem,
     SessionActorResponse,
     UserAccountItem,
     UserCreateRequest,
@@ -50,19 +52,38 @@ def authenticate_and_create_session(
     password: str,
     client_ip: str | None,
     user_agent: str | None,
+    prior_cookie: str | None = None,
 ) -> tuple[UserAccount, str, str, datetime]:
     """Verify credentials with rate-limiting and create an HTTP-only session + CSRF token."""
-    key = f"{client_ip or 'unknown'}:{username_or_email.strip().lower()}"
-    login_rate_limiter.check_allowed(key)
+    ip_val = client_ip or "unknown"
+    ident_norm = username_or_email.strip().lower()
+    key = f"{ip_val}:{ident_norm}"
+    try:
+        login_rate_limiter.check_allowed(key, client_ip=ip_val)
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+            record_audit_event(
+                db,
+                actor=None,
+                actor_id_override=f"login:{ident_norm}",
+                actor_role_override="unauthenticated",
+                action="auth.rate_limited",
+                entity_type="user_account",
+                entity_id=ident_norm,
+                reason="rate_limit_exceeded",
+                metadata={"client_ip": ip_val},
+            )
+            db.commit()
+        raise
 
     ident = username_or_email.strip()
     user = db.scalar(
         select(UserAccount).where(
-            (UserAccount.username == ident) | (UserAccount.email == ident)
+            (UserAccount.username == ident) | (UserAccount.email == ident.lower())
         )
     )
     if user is None or not verify_password(password, user.password_hash):
-        login_rate_limiter.record_failure(key)
+        login_rate_limiter.record_failure(key, client_ip=ip_val)
         record_audit_event(
             db,
             actor=None,
@@ -72,7 +93,7 @@ def authenticate_and_create_session(
             entity_type="user_account",
             entity_id=str(user.id) if user else ident,
             reason="invalid_credentials",
-            metadata={"client_ip": client_ip or "unknown"},
+            metadata={"client_ip": ip_val},
         )
         db.commit()
         raise HTTPException(
@@ -97,9 +118,16 @@ def authenticate_and_create_session(
             detail="User account is inactive.",
         )
 
-    login_rate_limiter.reset(key)
-    raw_session, token_hash, raw_csrf, csrf_hash = generate_session_tokens()
+    login_rate_limiter.reset(key, client_ip=ip_val)
     now = datetime.now(UTC)
+    if prior_cookie:
+        prior_sess = db.scalar(
+            select(UserSession).where(UserSession.token_hash == hash_token(prior_cookie))
+        )
+        if prior_sess is not None and prior_sess.revoked_at is None:
+            prior_sess.revoked_at = now
+
+    raw_session, token_hash, raw_csrf, csrf_hash = generate_session_tokens()
     expires_at = now + timedelta(hours=SESSION_TTL_HOURS)
     sess = UserSession(
         id=uuid.uuid4(),
@@ -240,6 +268,118 @@ def list_users(db: Session, *, limit: int = 100) -> list[UserAccountItem]:
         select(UserAccount).order_by(UserAccount.full_name.asc()).limit(limit)
     ).all()
     return [serialize_user(u) for u in users]
+
+
+def list_responder_roster(db: Session, *, limit: int = 100) -> list[ResponderRosterItem]:
+    """Minimal operational dispatch roster excluding user email addresses."""
+    users = db.scalars(
+        select(UserAccount)
+        .where(UserAccount.is_active.is_(True))
+        .order_by(UserAccount.full_name.asc())
+        .limit(limit)
+    ).all()
+    return [
+        ResponderRosterItem(
+            id=str(u.id),
+            username=u.username,
+            full_name=u.full_name,
+            role=u.role,
+            organization=u.organization,
+            is_active=u.is_active,
+        )
+        for u in users
+    ]
+
+
+def change_own_password(
+    db: Session,
+    *,
+    actor: ActorContext,
+    current_password: str,
+    new_password: str,
+    current_cookie: str | None = None,
+) -> dict[str, str]:
+    """Rotate authenticated user's password and revoke other active sessions."""
+    if actor.user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Password rotation requires a database-backed user session.",
+        )
+    user = db.get(UserAccount, actor.user_id)
+    if user is None or not verify_password(current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password verification failed.",
+        )
+    if current_password == new_password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="New password must differ from current password.",
+        )
+
+    now = datetime.now(UTC)
+    user.password_hash = hash_password(new_password)
+    user.updated_at = now
+    current_hash = hash_token(current_cookie) if current_cookie else None
+    sessions = db.scalars(
+        select(UserSession).where(
+            UserSession.user_id == user.id,
+            UserSession.revoked_at.is_(None),
+        )
+    ).all()
+    revoked_count = 0
+    for s in sessions:
+        if current_hash is None or s.token_hash != current_hash:
+            s.revoked_at = now
+            revoked_count += 1
+
+    record_audit_event(
+        db,
+        actor=actor,
+        action="auth.password_changed",
+        entity_type="user_account",
+        entity_id=str(user.id),
+        new_state={"other_sessions_revoked": revoked_count},
+    )
+    db.commit()
+    return {"status": "password_updated", "revoked_other_sessions": str(revoked_count)}
+
+
+def admin_reset_password(
+    db: Session,
+    target_user_id: uuid.UUID,
+    *,
+    new_password: str,
+    reason: str | None,
+    actor: ActorContext,
+) -> dict[str, str]:
+    """Admin rotation of target account password + revocation of all sessions."""
+    user = db.get(UserAccount, target_user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    now = datetime.now(UTC)
+    user.password_hash = hash_password(new_password)
+    user.updated_at = now
+    sessions = db.scalars(
+        select(UserSession).where(
+            UserSession.user_id == user.id, UserSession.revoked_at.is_(None)
+        )
+    ).all()
+    for s in sessions:
+        s.revoked_at = now
+
+    record_audit_event(
+        db,
+        actor=actor,
+        action="auth.password_reset",
+        entity_type="user_account",
+        entity_id=str(user.id),
+        reason=reason,
+        new_state={"sessions_revoked": len(sessions)},
+    )
+    db.commit()
+    return {"status": "password_reset", "sessions_revoked": str(len(sessions))}
 
 
 def build_session_response(

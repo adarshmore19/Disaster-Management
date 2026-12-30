@@ -12,20 +12,22 @@ import {
   addIncidentNote,
   assignIncidentOfficer,
   fetchIncidentDetail,
-  fetchStaffUsers,
+  fetchResponderRoster,
   rejectIncident,
   transitionIncident,
   verifyIncident,
 } from "@/lib/api-client";
-import type { IncidentDetailResponse, UserAccountItem } from "@/types/api";
+import type { IncidentDetailResponse, ResponderRosterItem } from "@/types/api";
 
 export function IncidentDetailView({ incidentId }: { incidentId: string }) {
   const { hasPermission } = useOpsSession();
   const [inc, setInc] = useState<IncidentDetailResponse | null>(null);
-  const [staff, setStaff] = useState<UserAccountItem[]>([]);
+  const [staff, setStaff] = useState<ResponderRosterItem[]>([]);
   const [selectedOfficer, setSelectedOfficer] = useState("");
   const [nextStatus, setNextStatus] = useState("active");
   const [noteText, setNoteText] = useState("");
+  const [showRejectForm, setShowRejectForm] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +37,7 @@ export function IncidentDetailView({ incidentId }: { incidentId: string }) {
     try {
       const [detail, users] = await Promise.all([
         fetchIncidentDetail(incidentId),
-        fetchStaffUsers().catch(() => [] as UserAccountItem[]),
+        fetchResponderRoster().catch(() => [] as ResponderRosterItem[]),
       ]);
       setInc(detail);
       setStaff(users);
@@ -117,26 +119,51 @@ export function IncidentDetailView({ incidentId }: { incidentId: string }) {
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  const reason = window.prompt("Rejection reason:");
-                  if (!reason) return;
-                  try {
-                    const updated = await rejectIncident(inc.id, {
-                      reason,
-                      expected_version: inc.version,
-                    });
-                    setInc(updated);
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : "Reject failed");
-                  }
-                }}
+                onClick={() => setShowRejectForm((v) => !v)}
                 className="min-h-[34px] rounded-[4px] border border-danger-border bg-danger-bg px-3 text-xs font-medium text-danger-fg"
               >
-                Reject
+                {showRejectForm ? "Cancel Reject" : "Reject"}
               </button>
             </div>
           )}
         </div>
+        {canVerify && showRejectForm && inc.verification_status === "unverified" && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (rejectReason.trim().length < 3) return;
+              try {
+                const updated = await rejectIncident(inc.id, {
+                  reason: rejectReason.trim(),
+                  expected_version: inc.version,
+                });
+                setInc(updated);
+                setShowRejectForm(false);
+                setRejectReason("");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Reject failed");
+              }
+            }}
+            className="flex flex-wrap items-center gap-2 border-t border-line pt-3"
+          >
+            <input
+              type="text"
+              required
+              minLength={3}
+              aria-label="Rejection reason"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Enter mandatory audit reason for rejecting incident..."
+              className="flex-1 rounded-[4px] border border-line bg-surface-raised px-2.5 py-1.5 text-xs text-ink"
+            />
+            <button
+              type="submit"
+              className="min-h-[32px] rounded-[4px] border border-danger-border bg-danger-bg px-3 text-xs font-medium text-danger-fg"
+            >
+              Confirm Rejection
+            </button>
+          </form>
+        )}
 
         <div className="grid gap-3 border-t border-line pt-3 text-xs sm:grid-cols-3">
           <div>

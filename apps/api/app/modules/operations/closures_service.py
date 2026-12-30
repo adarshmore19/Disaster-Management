@@ -61,6 +61,7 @@ def _serialize_closure(
         reported_by=rc.reported_by,
         verified_by=rc.verified_by,
         evidence_references=list(rc.evidence_references),
+        is_test_data=rc.is_test_data,
         version=rc.version,
         created_at=rc.created_at,
         updated_at=rc.updated_at,
@@ -119,6 +120,7 @@ def create_road_closure(
         expected_review_time=payload.expected_review_time,
         reported_by=actor.actor_id,
         evidence_references=payload.evidence_references,
+        is_test_data=payload.is_test_data,
         version=1,
         created_at=now,
         updated_at=now,
@@ -152,6 +154,7 @@ def list_road_closures(
     *,
     status_filter: str | None = None,
     verification_filter: str | None = None,
+    include_test_data: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> RoadClosureListResponse:
@@ -160,6 +163,8 @@ def list_road_closures(
         geojson_col_expr(RoadClosure.geom).label("geojson"),
         Locality.name.label("locality_name"),
     ).outerjoin(Locality, Locality.id == RoadClosure.locality_id)
+    if not include_test_data:
+        stmt = stmt.where(RoadClosure.is_test_data.is_(False))
     if status_filter:
         stmt = stmt.where(RoadClosure.status == status_filter)
     if verification_filter:
@@ -312,11 +317,15 @@ def reopen_road_closure(
     return _fetch_closure_item(db, rc.id)
 
 
-def road_closures_geojson(db: Session, *, verified_only: bool = True) -> dict[str, Any]:
+def road_closures_geojson(
+    db: Session, *, verified_only: bool = True, include_test_data: bool = False
+) -> dict[str, Any]:
     stmt = (
         select(RoadClosure, geojson_col_expr(RoadClosure.geom).label("geojson"))
         .where(RoadClosure.geom.is_not(None))
     )
+    if not include_test_data:
+        stmt = stmt.where(RoadClosure.is_test_data.is_(False))
     if verified_only:
         stmt = stmt.where(
             RoadClosure.verification_status == "verified",
@@ -337,6 +346,7 @@ def road_closures_geojson(db: Session, *, verified_only: bool = True) -> dict[st
                     "verification_status": r.RoadClosure.verification_status,
                     "reason": r.RoadClosure.reason,
                     "is_verified": r.RoadClosure.verification_status == "verified",
+                    "is_test_data": r.RoadClosure.is_test_data,
                 },
             }
             for r in rows

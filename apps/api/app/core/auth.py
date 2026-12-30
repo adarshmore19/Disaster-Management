@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import secrets
 import uuid
 from collections import defaultdict, deque
@@ -19,6 +20,8 @@ from app.core.config import Settings
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 SESSION_COOKIE_NAME = "sentinelai_session"
 CSRF_COOKIE_NAME = "sentinelai_csrf"
@@ -238,40 +241,54 @@ def generate_session_tokens() -> tuple[str, str, str, str]:
 
 
 class LoginRateLimiter:
-    """Thread-safe sliding window rate limiter for failed authentication attempts."""
+    """Thread-safe per-(IP, user) and per-IP sliding window failed login limiter.
 
-    def __init__(self, max_attempts: int = 8, window_seconds: int = 60) -> None:
+    shortcut: in-memory single-process limiter; upgrade to Redis if deploying multiple workers.
+    """
+
+    def __init__(
+        self, max_attempts: int = 8, max_ip_attempts: int = 24, window_seconds: int = 60
+    ) -> None:
         self.max_attempts = max_attempts
+        self.max_ip_attempts = max_ip_attempts
         self.window_seconds = window_seconds
         self._attempts: dict[str, deque[float]] = defaultdict(deque)
+        self._ip_attempts: dict[str, deque[float]] = defaultdict(deque)
         self._lock = Lock()
 
-    def _prune(self, key: str, now_ts: float) -> deque[float]:
-        q = self._attempts[key]
+    def _prune_deque(self, store: dict[str, deque[float]], key: str, now_ts: float) -> deque[float]:
+        q = store[key]
         cutoff = now_ts - self.window_seconds
         while q and q[0] < cutoff:
             q.popleft()
         return q
 
-    def check_allowed(self, key: str) -> None:
+    def check_allowed(self, key: str, client_ip: str = "unknown") -> None:
         now_ts = datetime.now(UTC).timestamp()
         with self._lock:
-            q = self._prune(key, now_ts)
-            if len(q) >= self.max_attempts:
+            q_user = self._prune_deque(self._attempts, key, now_ts)
+            q_ip = self._prune_deque(self._ip_attempts, client_ip, now_ts)
+            if len(q_user) >= self.max_attempts or len(q_ip) >= self.max_ip_attempts:
+                logger.warning(
+                    "Authentication rate limit exceeded",
+                    extra={"path": "/api/v1/auth/login", "status_code": 429},
+                )
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     detail="Too many failed login attempts. Try again shortly.",
                 )
 
-    def record_failure(self, key: str) -> None:
+    def record_failure(self, key: str, client_ip: str = "unknown") -> None:
         now_ts = datetime.now(UTC).timestamp()
         with self._lock:
-            q = self._prune(key, now_ts)
-            q.append(now_ts)
+            self._prune_deque(self._attempts, key, now_ts).append(now_ts)
+            self._prune_deque(self._ip_attempts, client_ip, now_ts).append(now_ts)
 
-    def reset(self, key: str) -> None:
+    def reset(self, key: str, client_ip: str | None = None) -> None:
         with self._lock:
             self._attempts.pop(key, None)
+            if client_ip:
+                self._ip_attempts.pop(client_ip, None)
 
 
 login_rate_limiter = LoginRateLimiter()
@@ -331,6 +348,7 @@ def _authenticate_session_cookie(request: Request, raw_cookie: str) -> ActorCont
             .where(UserSession.token_hash == token_digest)
         ).first()
         if row is None:
+            logger.warning("Session authentication failed: unknown token")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or expired session",
@@ -339,11 +357,13 @@ def _authenticate_session_cookie(request: Request, raw_cookie: str) -> ActorCont
         user: UserAccount = row.UserAccount
         now = datetime.now(UTC)
         if user_session.revoked_at is not None or user_session.expires_at <= now:
+            logger.warning("Session authentication failed: expired or revoked session")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Session has expired or been revoked",
             )
         if not user.is_active:
+            logger.warning("Authorization denied: inactive account")
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="User account is inactive",
@@ -354,6 +374,10 @@ def _authenticate_session_cookie(request: Request, raw_cookie: str) -> ActorCont
             if not csrf_header or not hmac.compare_digest(
                 hash_token(csrf_header), user_session.csrf_token_hash
             ):
+                logger.warning(
+                    "CSRF validation failed on state-changing request",
+                    extra={"method": request.method, "path": request.url.path, "status_code": 403},
+                )
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Invalid or missing CSRF token",
@@ -401,6 +425,10 @@ def get_actor_context(
             return ActorContext(
                 actor_id="operator-key", role="operator", authenticated=True, auth_method="api_key"
             )
+        logger.warning(
+            "API key authentication failed",
+            extra={"path": request.url.path, "status_code": 401},
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid operator or administrator credentials",
@@ -411,6 +439,10 @@ def get_actor_context(
         return _authenticate_session_cookie(request, cookie_token)
 
     if enforced:
+        logger.warning(
+            "Unauthenticated request rejected",
+            extra={"path": request.url.path, "status_code": 401},
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication credentials required for this operation",
@@ -429,6 +461,7 @@ def require_operator(
 ) -> ActorContext:
     """Require operator, officer, or admin privileges when auth is enforced."""
     if actor.authenticated and not actor_has_permission(actor.role, "incidents:verify"):
+        logger.warning("Operator permission denied for authenticated role")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Operator or officer role required for this operation",
@@ -441,6 +474,7 @@ def require_admin(
 ) -> ActorContext:
     """Require administrator privileges when auth is enforced."""
     if actor.authenticated and actor.role != "admin":
+        logger.warning("Administrator permission denied for authenticated role")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Administrator role required for this operation",
@@ -458,6 +492,10 @@ def require_permission(permission: str) -> Callable[[ActorContext], ActorContext
 
     def _dependency(actor: Annotated[ActorContext, Depends(get_actor_context)]) -> ActorContext:
         if not actor_has_permission(actor.role, permission):
+            logger.warning(
+                "RBAC authorization denied",
+                extra={"status_code": 403},
+            )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Missing required permission: {permission}",

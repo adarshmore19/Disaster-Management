@@ -7,10 +7,12 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.auth import ActorContext
+from app.core.auth import ActorContext, actor_has_permission
 from app.models.operations import (
     AuditEvent,
+    ControlRoomContact,
     Incident,
+    OperationalImportBatch,
     ResponseAssignment,
     ResponseResource,
     RoadClosure,
@@ -72,27 +74,36 @@ def list_audit_events(
 
 
 def build_operations_overview(
-    db: Session, *, actor: ActorContext
+    db: Session, *, actor: ActorContext, include_test_data: bool = False
 ) -> OperationsOverviewResponse:
-    """Compute live real-time PostgreSQL aggregations across all Phase D operational tables."""
-    inc_total = int(db.scalar(select(func.count(Incident.id))) or 0)
+    """Compute live real-time PostgreSQL aggregations (excluding synthetic drills by default)."""
+    inc_filter = [] if include_test_data else [Incident.is_test_data.is_(False)]
+    res_filter = [] if include_test_data else [ResponseResource.is_test_data.is_(False)]
+    sh_filter = [] if include_test_data else [Shelter.is_test_data.is_(False)]
+    rc_filter = [] if include_test_data else [RoadClosure.is_test_data.is_(False)]
+
+    inc_total = int(db.scalar(select(func.count(Incident.id)).where(*inc_filter)) or 0)
     inc_active = int(
         db.scalar(
             select(func.count(Incident.id)).where(
-                Incident.status.in_(["verified", "active", "assigned", "in_progress"])
+                *inc_filter,
+                Incident.status.in_(["verified", "active", "assigned", "in_progress"]),
             )
         )
         or 0
     )
     inc_unverified = int(
         db.scalar(
-            select(func.count(Incident.id)).where(Incident.verification_status == "unverified")
+            select(func.count(Incident.id)).where(
+                *inc_filter, Incident.verification_status == "unverified"
+            )
         )
         or 0
     )
     inc_critical = int(
         db.scalar(
             select(func.count(Incident.id)).where(
+                *inc_filter,
                 Incident.severity == "critical",
                 Incident.status.not_in(["resolved", "closed", "rejected"]),
             )
@@ -101,7 +112,9 @@ def build_operations_overview(
     )
     inc_resolved = int(
         db.scalar(
-            select(func.count(Incident.id)).where(Incident.status.in_(["resolved", "closed"]))
+            select(func.count(Incident.id)).where(
+                *inc_filter, Incident.status.in_(["resolved", "closed"])
+            )
         )
         or 0
     )
@@ -109,7 +122,7 @@ def build_operations_overview(
     res_available = int(
         db.scalar(
             select(func.count(ResponseResource.id)).where(
-                ResponseResource.availability_status == "available"
+                *res_filter, ResponseResource.availability_status == "available"
             )
         )
         or 0
@@ -117,7 +130,8 @@ def build_operations_overview(
     res_deployed = int(
         db.scalar(
             select(func.count(ResponseResource.id)).where(
-                ResponseResource.availability_status.in_(["assigned", "deployed", "reserved"])
+                *res_filter,
+                ResponseResource.availability_status.in_(["assigned", "deployed", "reserved"]),
             )
         )
         or 0
@@ -125,31 +139,43 @@ def build_operations_overview(
     res_unavailable = int(
         db.scalar(
             select(func.count(ResponseResource.id)).where(
-                ResponseResource.availability_status.in_(["unavailable", "maintenance"])
+                *res_filter,
+                ResponseResource.availability_status.in_(["unavailable", "maintenance"]),
             )
         )
         or 0
     )
-    asgn_pending = int(
-        db.scalar(
-            select(func.count(ResponseAssignment.id)).where(
-                ResponseAssignment.status.in_(
-                    ["pending", "accepted", "en_route", "on_scene", "in_progress"]
-                )
-            )
+    asgn_stmt = select(func.count(ResponseAssignment.id)).where(
+        ResponseAssignment.status.in_(
+            ["pending", "accepted", "en_route", "on_scene", "in_progress"]
         )
-        or 0
     )
+    if not include_test_data:
+        asgn_stmt = asgn_stmt.join(Incident, Incident.id == ResponseAssignment.incident_id).where(
+            Incident.is_test_data.is_(False)
+        )
+    asgn_pending = int(db.scalar(asgn_stmt) or 0)
 
     sh_verified = int(
         db.scalar(
-            select(func.count(Shelter.id)).where(Shelter.verification_status == "verified")
+            select(func.count(Shelter.id)).where(
+                *sh_filter, Shelter.verification_status == "verified"
+            )
+        )
+        or 0
+    )
+    sh_unverified = int(
+        db.scalar(
+            select(func.count(Shelter.id)).where(
+                *sh_filter, Shelter.verification_status == "unverified"
+            )
         )
         or 0
     )
     sh_operational = int(
         db.scalar(
             select(func.count(Shelter.id)).where(
+                *sh_filter,
                 Shelter.verification_status == "verified",
                 Shelter.operational_status.in_(["operational", "limited_capacity"]),
             )
@@ -159,7 +185,7 @@ def build_operations_overview(
     sh_capacity = int(
         db.scalar(
             select(func.coalesce(func.sum(Shelter.capacity), 0)).where(
-                Shelter.verification_status == "verified"
+                *sh_filter, Shelter.verification_status == "verified"
             )
         )
         or 0
@@ -167,7 +193,7 @@ def build_operations_overview(
     sh_occupancy = int(
         db.scalar(
             select(func.coalesce(func.sum(Shelter.current_occupancy), 0)).where(
-                Shelter.verification_status == "verified"
+                *sh_filter, Shelter.verification_status == "verified"
             )
         )
         or 0
@@ -176,6 +202,7 @@ def build_operations_overview(
     rc_verified_closed = int(
         db.scalar(
             select(func.count(RoadClosure.id)).where(
+                *rc_filter,
                 RoadClosure.verification_status == "verified",
                 RoadClosure.status.in_(["verified_closed", "partially_closed"]),
             )
@@ -185,22 +212,64 @@ def build_operations_overview(
     rc_unverified = int(
         db.scalar(
             select(func.count(RoadClosure.id)).where(
-                RoadClosure.verification_status == "unverified"
+                *rc_filter, RoadClosure.verification_status == "unverified"
             )
         )
         or 0
     )
 
-    recent_inc = list_incidents(db, actor=actor, limit=6, offset=0).items
-    recent_asgn = list_assignments(db, limit=6, offset=0).items
-    recent_closures = list_road_closures(db, limit=6, offset=0).items
-    recent_audit = list_audit_events(db, limit=8, offset=0).items
+    contacts_verified = int(
+        db.scalar(
+            select(func.count(ControlRoomContact.id)).where(
+                ControlRoomContact.is_test_data.is_(False),
+                ControlRoomContact.verification_status == "verified",
+            )
+        )
+        or 0
+    )
+    published_imports = int(
+        db.scalar(
+            select(func.count(OperationalImportBatch.id)).where(
+                OperationalImportBatch.is_test_data.is_(False),
+                OperationalImportBatch.status == "published",
+            )
+        )
+        or 0
+    )
+    excluded_test_incidents = int(
+        db.scalar(select(func.count(Incident.id)).where(Incident.is_test_data.is_(True))) or 0
+    )
+
+    missing_datasets: list[str] = []
+    if sh_verified == 0:
+        missing_datasets.append("verified_shelters")
+    if (res_available + res_deployed + res_unavailable) == 0:
+        missing_datasets.append("response_resources")
+    if (rc_verified_closed + rc_unverified) == 0:
+        missing_datasets.append("road_closures")
+    if contacts_verified == 0:
+        missing_datasets.append("control_room_contacts")
+
+    recent_inc = list_incidents(
+        db, actor=actor, include_test_data=include_test_data, limit=6, offset=0
+    ).items
+    recent_asgn = list_assignments(
+        db, include_test_data=include_test_data, limit=6, offset=0
+    ).items
+    recent_closures = list_road_closures(
+        db, include_test_data=include_test_data, limit=6, offset=0
+    ).items
+    recent_audit = (
+        list_audit_events(db, limit=8, offset=0).items
+        if actor_has_permission(actor.role, "audit:read")
+        else []
+    )
 
     return OperationsOverviewResponse(
         generated_at=datetime.now(UTC),
         data_freshness_note=(
-            "Live PostgreSQL/PostGIS operational aggregation; counts reflect verified and reported "
-            "records stored in DB with zero synthetic fallback."
+            "Live PostgreSQL/PostGIS operational aggregation; counts reflect non-test verified and "
+            "reported records in DB with zero synthetic fallback."
         ),
         incidents={
             "total": inc_total,
@@ -217,6 +286,7 @@ def build_operations_overview(
         },
         shelters={
             "verified": sh_verified,
+            "unverified": sh_unverified,
             "operational": sh_operational,
             "capacity": sh_capacity,
             "occupancy": sh_occupancy,
@@ -225,6 +295,15 @@ def build_operations_overview(
         road_closures={
             "verified_closed": rc_verified_closed,
             "unverified": rc_unverified,
+        },
+        data_quality={
+            "missing_datasets": missing_datasets,
+            "verified_contacts": contacts_verified,
+            "published_import_batches": published_imports,
+            "excluded_test_incidents": excluded_test_incidents if not include_test_data else 0,
+            "route_safety_disclaimer": (
+                "Absence of road closures never guarantees passable or safe routes."
+            ),
         },
         recent_incidents=recent_inc,
         recent_assignments=recent_asgn,

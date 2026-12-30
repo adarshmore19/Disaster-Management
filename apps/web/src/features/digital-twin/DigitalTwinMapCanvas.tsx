@@ -310,7 +310,11 @@ export function DigitalTwinMapCanvas({
               id: "ops-closures-line",
               type: "line",
               source: "ops-closures",
-              paint: { "line-color": "#EF4444", "line-width": 3.5 },
+              paint: {
+                "line-color": ["case", ["==", ["get", "is_verified"], true], "#EF4444", "#F59E0B"],
+                "line-width": 3.5,
+                "line-dasharray": [2, 1.5],
+              },
             },
             {
               id: "ops-closures-circle",
@@ -330,7 +334,7 @@ export function DigitalTwinMapCanvas({
               source: "ops-shelters",
               paint: {
                 "circle-radius": 6,
-                "circle-color": "#10B981",
+                "circle-color": ["case", ["==", ["get", "is_verified"], true], "#10B981", "#F59E0B"],
                 "circle-stroke-color": "#FFFFFF",
                 "circle-stroke-width": 1.5,
               },

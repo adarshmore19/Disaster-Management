@@ -5,9 +5,32 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.geography import PaginationMeta
+
+_UNSAFE_URL_PREFIXES = ("javascript:", "vbscript:", "data:")
+
+
+def _sanitize_evidence_list(refs: list[str] | None) -> list[str]:
+    if refs is None:
+        return []
+    cleaned: list[str] = []
+    for raw in refs[:25]:
+        val = raw.strip()
+        if not val:
+            continue
+        if len(val) > 300:
+            raise ValueError("Evidence reference exceeds 300 characters.")
+        if val.lower().startswith(_UNSAFE_URL_PREFIXES):
+            raise ValueError("Unsupported unsafe URI scheme in evidence reference.")
+        cleaned.append(val)
+    return cleaned
+
+
+def _check_paired_coords(lon: float | None, lat: float | None) -> None:
+    if (lon is None) != (lat is None):
+        raise ValueError("Both longitude and latitude must be provided together.")
 
 UserRoleLiteral = Literal[
     "admin",
@@ -145,6 +168,25 @@ class UserStatusUpdateRequest(BaseModel):
     role: UserRoleLiteral | None = None
 
 
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=6, max_length=256)
+    new_password: str = Field(min_length=10, max_length=256)
+
+
+class AdminPasswordResetRequest(BaseModel):
+    new_password: str = Field(min_length=10, max_length=256)
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ResponderRosterItem(BaseModel):
+    id: str
+    username: str
+    full_name: str
+    role: str
+    organization: str | None
+    is_active: bool
+
+
 class SessionActorResponse(BaseModel):
     authenticated: bool
     actor_id: str
@@ -175,6 +217,17 @@ class IncidentCreateRequest(BaseModel):
     reporter_name: str | None = Field(default=None, max_length=120)
     reporter_contact: str | None = Field(default=None, max_length=120)
     evidence_references: list[str] = Field(default_factory=list)
+    is_test_data: bool = False
+
+    @field_validator("evidence_references")
+    @classmethod
+    def _val_evidence(cls, v: list[str]) -> list[str]:
+        return _sanitize_evidence_list(v)
+
+    @model_validator(mode="after")
+    def _val_coords(self) -> IncidentCreateRequest:
+        _check_paired_coords(self.lon, self.lat)
+        return self
 
 
 class IncidentUpdateRequest(BaseModel):
@@ -186,6 +239,16 @@ class IncidentUpdateRequest(BaseModel):
     lat: float | None = Field(default=None, ge=-90.0, le=90.0)
     evidence_references: list[str] | None = None
     expected_version: int = Field(ge=1)
+
+    @field_validator("evidence_references")
+    @classmethod
+    def _val_evidence(cls, v: list[str] | None) -> list[str] | None:
+        return None if v is None else _sanitize_evidence_list(v)
+
+    @model_validator(mode="after")
+    def _val_coords(self) -> IncidentUpdateRequest:
+        _check_paired_coords(self.lon, self.lat)
+        return self
 
 
 class IncidentVerifyRequest(BaseModel):
@@ -214,6 +277,12 @@ class IncidentTransitionRequest(BaseModel):
 class IncidentNoteRequest(BaseModel):
     note: str = Field(min_length=2, max_length=2000)
     evidence_references: list[str] = Field(default_factory=list)
+    expected_version: int | None = Field(default=None, ge=1)
+
+    @field_validator("evidence_references")
+    @classmethod
+    def _val_evidence(cls, v: list[str]) -> list[str]:
+        return _sanitize_evidence_list(v)
 
 
 class IncidentHistoryItem(BaseModel):
@@ -245,6 +314,7 @@ class IncidentItem(BaseModel):
     assigned_officer_id: str | None
     assigned_officer_name: str | None
     rejection_reason: str | None
+    is_test_data: bool = False
     version: int
     created_by: str
     created_at: datetime
@@ -280,6 +350,12 @@ class ShelterCreateRequest(BaseModel):
     has_food: bool = False
     has_electricity: bool = False
     data_source: str = Field(default="manual_entry", max_length=120)
+    is_test_data: bool = False
+
+    @model_validator(mode="after")
+    def _val_coords(self) -> ShelterCreateRequest:
+        _check_paired_coords(self.lon, self.lat)
+        return self
 
 
 class ShelterUpdateRequest(BaseModel):
@@ -328,6 +404,7 @@ class ShelterItem(BaseModel):
     verification_status: str
     verified_by: str | None
     data_source: str
+    is_test_data: bool = False
     version: int
     created_at: datetime
     updated_at: datetime
@@ -354,6 +431,12 @@ class ResourceCreateRequest(BaseModel):
     locality_id: int | None = None
     responsible_organization: str = Field(min_length=2, max_length=120)
     availability_status: ResourceStatusLiteral = "available"
+    is_test_data: bool = False
+
+    @model_validator(mode="after")
+    def _val_coords(self) -> ResourceCreateRequest:
+        _check_paired_coords(self.lon, self.lat)
+        return self
 
 
 class ResourceUpdateRequest(BaseModel):
@@ -364,6 +447,11 @@ class ResourceUpdateRequest(BaseModel):
     lon: float | None = Field(default=None, ge=-180.0, le=180.0)
     lat: float | None = Field(default=None, ge=-90.0, le=90.0)
     expected_version: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _val_coords(self) -> ResourceUpdateRequest:
+        _check_paired_coords(self.lon, self.lat)
+        return self
 
 
 class ResourceAssignRequest(BaseModel):
@@ -402,6 +490,7 @@ class ResourceItem(BaseModel):
     responsible_organization: str
     assigned_incident_id: str | None
     assigned_responder_id: str | None
+    is_test_data: bool = False
     version: int
     created_at: datetime
     updated_at: datetime
@@ -487,6 +576,17 @@ class RoadClosureCreateRequest(BaseModel):
     start_time: datetime | None = None
     expected_review_time: datetime | None = None
     evidence_references: list[str] = Field(default_factory=list)
+    is_test_data: bool = False
+
+    @field_validator("evidence_references")
+    @classmethod
+    def _val_evidence(cls, v: list[str]) -> list[str]:
+        return _sanitize_evidence_list(v)
+
+    @model_validator(mode="after")
+    def _val_coords(self) -> RoadClosureCreateRequest:
+        _check_paired_coords(self.lon, self.lat)
+        return self
 
 
 class RoadClosureUpdateRequest(BaseModel):
@@ -531,6 +631,7 @@ class RoadClosureItem(BaseModel):
     reported_by: str
     verified_by: str | None
     evidence_references: list[str]
+    is_test_data: bool = False
     version: int
     created_at: datetime
     updated_at: datetime
@@ -574,8 +675,120 @@ class OperationsOverviewResponse(BaseModel):
     resources: dict[str, int]
     shelters: dict[str, int]
     road_closures: dict[str, int]
+    data_quality: dict[str, Any] = Field(default_factory=dict)
     recent_incidents: list[IncidentItem]
     recent_assignments: list[AssignmentItem]
     recent_closures: list[RoadClosureItem]
     recent_audit: list[AuditEventItem]
+
+
+# ---------------------------------------------------------------------------
+# Phase D.1: Operational CSV/GeoJSON Import Pipeline & Contacts
+# ---------------------------------------------------------------------------
+
+OperationalImportCategoryLiteral = Literal[
+    "shelters",
+    "ambulances",
+    "rescue_boats",
+    "fire_rescue_vehicles",
+    "medical_facilities",
+    "rescue_personnel",
+    "emergency_supplies",
+    "road_closures",
+    "control_room_contacts",
+]
+
+
+class OperationalImportPreviewRequest(BaseModel):
+    category: OperationalImportCategoryLiteral
+    source_format: Literal["csv", "geojson"]
+    filename: str = Field(min_length=1, max_length=255)
+    source_organization: str = Field(min_length=2, max_length=160)
+    input_crs: Literal["EPSG:4326", "EPSG:32644"] = "EPSG:4326"
+    last_verified_at: datetime | None = None
+    is_test_data: bool = False
+    content: str = Field(min_length=2, max_length=2_000_000)
+
+
+class OperationalImportApproveRequest(BaseModel):
+    approval_note: str | None = Field(default=None, max_length=500)
+
+
+class OperationalImportErrorItem(BaseModel):
+    row_number: int
+    field: str
+    message: str
+
+
+class OperationalImportDuplicateItem(BaseModel):
+    row_number: int
+    identifier: str
+    match_type: str
+    existing_id: str | None = None
+
+
+class OperationalImportBatchItem(BaseModel):
+    id: str
+    category: str
+    source_format: str
+    filename: str
+    file_checksum_sha256: str
+    source_organization: str
+    last_verified_at: datetime | None
+    input_crs: str
+    is_test_data: bool
+    status: str
+    total_rows: int
+    valid_rows: int
+    invalid_rows: int
+    duplicate_rows: int
+    validation_errors: list[OperationalImportErrorItem]
+    duplicate_details: list[OperationalImportDuplicateItem]
+    preview_sample: list[dict[str, Any]]
+    uploaded_by: str
+    approved_by: str | None
+    approval_note: str | None
+    created_at: datetime
+    published_at: datetime | None
+
+
+class OperationalImportBatchListResponse(BaseModel):
+    items: list[OperationalImportBatchItem]
+    pagination: PaginationMeta
+
+
+class ControlRoomContactCreateRequest(BaseModel):
+    organization: str = Field(min_length=2, max_length=160)
+    role_title: str = Field(min_length=2, max_length=160)
+    contact_name: str | None = Field(default=None, max_length=120)
+    phone_number: str | None = Field(default=None, max_length=48)
+    alternate_phone: str | None = Field(default=None, max_length=48)
+    email: str | None = Field(default=None, max_length=160)
+    taluka_scope: str | None = Field(default=None, max_length=120)
+    source_dataset: str = Field(default="manual_entry", min_length=2, max_length=120)
+    last_verified_at: datetime | None = None
+    is_test_data: bool = False
+
+
+class ControlRoomContactItem(BaseModel):
+    id: str
+    organization: str
+    role_title: str
+    contact_name: str | None
+    phone_number: str | None
+    alternate_phone: str | None
+    email: str | None
+    taluka_scope: str | None
+    verification_status: str
+    source_dataset: str
+    last_verified_at: datetime | None
+    is_active: bool
+    is_test_data: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class ControlRoomContactListResponse(BaseModel):
+    items: list[ControlRoomContactItem]
+    pagination: PaginationMeta
 

@@ -32,16 +32,17 @@ This document records verified Chandrapur data currently persisted in PostGIS, s
 
 ---
 
-## 3. Phase D Operational & Identity Registry Tables (`0006_phase_d_operations_rbac`)
+## 3. Phase D & D.1 Operational, Import & Identity Registry Tables (`0006`, `0007`)
 
 | Table Group | Seeded / Current State | Provenance & Integrity Policy |
 | --- | --- | --- |
-| `user_accounts`, `user_sessions` | 6 Chandrapur local staff RBAC accounts seeded via CLI [`scripts/bootstrap_ops_users.py`](../scripts/bootstrap_ops_users.py) | Passwords hashed with `hashlib.scrypt`; tokens stored as SHA-256 hashes; no plaintext credentials stored |
-| `incidents`, `incident_history` | `0` real disaster incidents in live DB | Real operator/responder entry workflow via `/api/v1/incidents`; zero fabricated reports; PII masked unless permitted |
-| `shelters` | `0` verified shelters in live DB | Empty state preserved honestly; DB check constraints block negative capacity, overflow occupancy, or promoting `unverified` directly to `operational` |
-| `response_resources`, `resource_history` | `0` resources in live DB | Row-locked (`SELECT ... FOR UPDATE`) allocation prevents double dispatch (`HTTP 409`) |
+| `user_accounts`, `user_sessions` | 6 Chandrapur local staff RBAC accounts seeded via CLI [`scripts/bootstrap_ops_users.py`](../scripts/bootstrap_ops_users.py) | Passwords hashed with `hashlib.scrypt`; tokens stored as SHA-256 hashes; `change-password`/`reset-password` revoke active sessions; bootstrap skips existing rows & blocks default password in staging/prod |
+| `incidents`, `incident_history` | `0` real disaster incidents in live DB | `is_test_data` isolates drill fixtures from default queries; `SELECT ... FOR UPDATE` + `version` `409` guards concurrent writes; PII masked unless permitted |
+| `shelters` | `0` verified shelters in live DB | DB check constraints block negative capacity, overflow occupancy, or promoting `unverified` directly to `operational` |
+| `response_resources`, `resource_history` | `0` resources in live DB | Row-locked (`SELECT ... FOR UPDATE`) allocation prevents double dispatch (`HTTP 409`) and mixing `is_test_data` across entities (`HTTP 422`) |
 | `response_assignments`, `assignment_resources`, `assignment_history` | `0` assignments in live DB | Requires `verified` incident + authorized officer approval; ML scores never auto-dispatch teams |
-| `road_closures`, `road_closure_history` | `0` road closures in live DB | Verified closures vs unverified reports rendered distinctly; absence of closures never implies route safety |
-| `audit_events` | Append-only operational ledger (`trg_audit_events_immutable`) | PostgreSQL `BEFORE UPDATE OR DELETE` trigger rejects application or SQL mutations |
+| `road_closures`, `road_closure_history` | `0` road closures in live DB | Verified closures (solid red) vs unverified reports (dashed amber) rendered distinctly; absence of closures never implies route safety |
+| `operational_import_batches`, `control_room_contacts` | `0` live production batches/contacts | Two-stage preview + bounds/CRS/duplicate validation + explicit officer approval before publishing; missing phone numbers stay `NULL` |
+| `audit_events` | Append-only operational ledger (`trg_audit_events_immutable`) | PostgreSQL `BEFORE UPDATE OR DELETE` trigger rejects application or SQL mutations; overview `recent_audit` restricted to `audit:read` roles |
 
 

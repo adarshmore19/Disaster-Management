@@ -42,9 +42,12 @@ def get_incidents_geojson_endpoint(
     db: Annotated[Session, Depends(get_db)],
     actor: Annotated[ActorContext, Depends(require_permission("incidents:view"))],
     verified_only: Annotated[bool, Query()] = False,
+    include_test_data: Annotated[bool, Query()] = False,
 ) -> dict[str, Any]:
     """Return EPSG:4326 GeoJSON of incidents (clearly distinguishes verified vs unverified)."""
-    return incidents_geojson(db, actor=actor, verified_only=verified_only)
+    return incidents_geojson(
+        db, actor=actor, verified_only=verified_only, include_test_data=include_test_data
+    )
 
 
 @router.get("", response_model=IncidentListResponse)
@@ -57,6 +60,7 @@ def list_incidents_endpoint(
     verification_status: Annotated[str | None, Query()] = None,
     locality_id: Annotated[int | None, Query()] = None,
     search: Annotated[str | None, Query()] = None,
+    include_test_data: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> IncidentListResponse:
@@ -70,6 +74,7 @@ def list_incidents_endpoint(
         verification_filter=verification_status,
         locality_id=locality_id,
         search=search,
+        include_test_data=include_test_data,
         limit=limit,
         offset=offset,
     )

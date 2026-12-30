@@ -19,15 +19,21 @@ from app.core.config import Settings
 from app.db.session import get_db
 from app.modules.operations.auth_service import (
     SESSION_TTL_HOURS,
+    admin_reset_password,
     authenticate_and_create_session,
     build_session_response,
+    change_own_password,
     create_user_account,
+    list_responder_roster,
     list_users,
     revoke_session_by_cookie,
     update_user_account,
 )
 from app.schemas.operations import (
+    AdminPasswordResetRequest,
     LoginRequest,
+    PasswordChangeRequest,
+    ResponderRosterItem,
     SessionActorResponse,
     UserAccountItem,
     UserCreateRequest,
@@ -58,6 +64,7 @@ def login_endpoint(
         password=payload.password,
         client_ip=client_ip,
         user_agent=user_agent,
+        prior_cookie=request.cookies.get(SESSION_COOKIE_NAME),
     )
     secure_cookie = _is_prod_cookie(request)
     max_age = SESSION_TTL_HOURS * 3600
@@ -133,10 +140,41 @@ def get_session_status_endpoint(
 @router.get("/users", response_model=list[UserAccountItem])
 def list_users_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("incidents:view"))],
+    _actor: Annotated[ActorContext, Depends(require_permission("assignments:create"))],
 ) -> list[UserAccountItem]:
-    """List operational user accounts for incident/responder assignment."""
+    """List operational user accounts for assignment dispatch (officers/admins only)."""
     return list_users(db)
+
+
+@router.get("/responders", response_model=list[ResponderRosterItem])
+def list_responders_endpoint(
+    db: Annotated[Session, Depends(get_db)],
+    _actor: Annotated[ActorContext, Depends(require_permission("assignments:create"))],
+) -> list[ResponderRosterItem]:
+    """List active staff roster without exposing email addresses."""
+    return list_responder_roster(db)
+
+
+@router.post("/change-password", response_model=dict[str, str])
+def change_password_endpoint(
+    payload: PasswordChangeRequest,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[ActorContext, Depends(get_actor_context)],
+) -> dict[str, str]:
+    """Rotate authenticated user's own password and invalidate other sessions."""
+    if not actor.authenticated:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to rotate password.",
+        )
+    return change_own_password(
+        db,
+        actor=actor,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+        current_cookie=request.cookies.get(SESSION_COOKIE_NAME),
+    )
 
 
 @router.post("/users", response_model=UserAccountItem, status_code=status.HTTP_201_CREATED)
@@ -158,4 +196,21 @@ def update_user_endpoint(
 ) -> UserAccountItem:
     """Activate/deactivate user account or update RBAC role (Admin only)."""
     return update_user_account(db, user_id, payload, actor=actor)
+
+
+@router.post("/users/{user_id}/reset-password", response_model=dict[str, str])
+def admin_reset_password_endpoint(
+    user_id: uuid.UUID,
+    payload: AdminPasswordResetRequest,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[ActorContext, Depends(require_permission("auth:manage_users"))],
+) -> dict[str, str]:
+    """Admin-initiated password rotation revoking all active sessions for the user."""
+    return admin_reset_password(
+        db,
+        user_id,
+        new_password=payload.new_password,
+        reason=payload.reason,
+        actor=actor,
+    )
 

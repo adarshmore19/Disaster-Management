@@ -2,6 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpsSessionProvider } from "@/components/OpsSessionProvider";
+import { DataImportsView } from "@/features/operations/DataImportsView";
 import { IncidentsWorkspaceView } from "@/features/operations/IncidentsWorkspaceView";
 import { OperationsOverviewView } from "@/features/operations/OperationsOverviewView";
 
@@ -282,5 +283,92 @@ describe("Phase D Emergency Operations UI & RBAC", () => {
     });
     expect(screen.queryByRole("button", { name: /\+ Report Incident/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Verify" })).not.toBeInTheDocument();
+  });
+
+  it("renders CSV/GeoJSON DataImportsView, validation errors, and officer approval workflow", async () => {
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation((input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/session") || url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(
+              mockAuthActor("ddma_officer", ["operations:view", "resources:manage", "incidents:verify"])
+            ),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/api/v1/operations/imports/batch-1/approve") && init?.method === "POST") {
+        return Promise.resolve(new Response(JSON.stringify({ id: "batch-1", status: "published" }), { status: 200 }));
+      }
+      if (url.includes("/api/v1/operations/imports")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "batch-1",
+                  category: "shelters",
+                  source_format: "csv",
+                  filename: "chandrapur_shelters.csv",
+                  file_checksum_sha256: "abc123def456",
+                  source_organization: "Chandrapur DDMA",
+                  last_verified_at: null,
+                  input_crs: "EPSG:4326",
+                  is_test_data: false,
+                  status: "previewed",
+                  total_rows: 2,
+                  valid_rows: 1,
+                  invalid_rows: 1,
+                  duplicate_rows: 0,
+                  validation_errors: [
+                    { row_number: 2, field: "coordinates", message: "WGS84 outside Chandrapur bounds" },
+                  ],
+                  duplicate_details: [],
+                  preview_sample: [],
+                  uploaded_by: "user:ddma_officer",
+                  approved_by: null,
+                  approval_note: null,
+                  created_at: "2026-12-30T10:00:00+00:00",
+                  published_at: null,
+                },
+              ],
+              pagination: { total: 1, limit: 50, offset: 0 },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/api/v1/operations/contacts")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ items: [], pagination: { total: 0, limit: 50, offset: 0 } }), {
+            status: 200,
+          })
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    render(
+      <OpsSessionProvider>
+        <DataImportsView />
+      </OpsSessionProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("chandrapur_shelters.csv")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/WGS84 outside Chandrapur bounds/)).toBeInTheDocument();
+    expect(screen.getByText(/No official Chandrapur control-room contacts published yet/i)).toBeInTheDocument();
+
+    const approveBtn = await screen.findByRole("button", { name: /Approve & Publish 1 Valid Row/i });
+    fireEvent.click(approveBtn);
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([u]) =>
+        String(u).includes("/api/v1/operations/imports/batch-1/approve")
+      );
+      expect(call).toBeDefined();
+    });
   });
 });

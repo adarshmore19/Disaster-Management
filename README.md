@@ -217,6 +217,7 @@ Endpoints available in Phase 1.2:
 - `GET /api/v1/hydrometeorology/rainfall`, `/hydrology`, `/flood-events`, `/satellite-scenes`, `/data-availability` — read-only, paginated hydrometeorological and event provenance endpoints (returning `0` observations until external IMD/GPM/CWC/DDMA datasets are ingested)
 - `GET /api/v1/predictions/readiness`, `/runs`, `/dataset/{event_id}`, `/events/{event_id}`, `/events/{event_id}/localities/{locality_id}`, `POST /runs/train`, `POST /events/{event_id}/score` — Phase B event-specific flood impact dataset, leakage-checked training, and calibrated scoring APIs
 - `GET /api/v1/digital-twin/state`, `/localities/overlay`, `/localities/{id}`, `/events/{id}/timeline`, `POST /simulation/evaluate` — Phase C Chandrapur 12-layer digital twin, Rust D8 HAND overlay, dossier, and hydraulic readiness APIs
+- `/api/v1/auth/*` (including `/auth/responders`, `/auth/change-password`, `/auth/users/{id}/reset-password`), `/api/v1/incidents/*`, `/api/v1/shelters/*`, `/api/v1/resources/*`, `/api/v1/assignments/*`, `/api/v1/road-closures/*`, `/api/v1/operations/overview`, `/api/v1/operations/imports/*`, `/api/v1/operations/contacts`, `/api/v1/audit` — Phase D + D.1 RBAC Emergency Operations, 9-category CSV/GeoJSON two-stage import, contacts, and append-only audit APIs
 
 ### Acquiring & importing Chandrapur GIS data and Phase 1.2 + HAND features
 
@@ -233,7 +234,7 @@ pnpm install
 pnpm --filter flood-action-console-web dev
 ```
 
-Open `http://localhost:3000` (Overview), `/operations` (Emergency Command & Auth), `/incidents`, `/shelters`, `/resources`, `/assignments`, `/road-closures`, `/audit`, `/digital-twin`, `/predictions`, and `/map`.
+Open `http://localhost:3000` (Overview), `/operations` (Emergency Command & Auth), `/incidents`, `/shelters`, `/resources`, `/assignments`, `/road-closures`, `/imports` (CSV/GeoJSON Staging & Contacts), `/audit`, `/digital-twin`, `/predictions`, and `/map`.
 
 Seed local RBAC staff accounts (`admin`, `ddma_officer`, `control_room_operator`, `field_responder`, `ngo_coordinator`, `audit_reviewer`) cleanly via CLI:
 
@@ -279,13 +280,14 @@ uv run --directory apps/api python ../../scripts/smoke_check.py
 
 - [`design.md`](design.md): authoritative SentinelAI visual & interaction design system (`Geist` + `Geist Mono`, Control-Room Dark + Daylight Light, GIS conventions, phase-gated IA).
 - [`docs/SYSTEM_ARCHITECTURE.md`](docs/SYSTEM_ARCHITECTURE.md), [`docs/RUST_ARCHITECTURE.md`](docs/RUST_ARCHITECTURE.md), and [`docs/RUST_INTEGRATION_DECISIONS.md`](docs/RUST_INTEGRATION_DECISIONS.md): hybrid Python + Rust PyO3 + PostGIS + Next.js architecture & benchmarks.
-- [`docs/PHASE_A_COMPLETION_REPORT.md`](docs/PHASE_A_COMPLETION_REPORT.md), [`docs/PHASE_B_COMPLETION_REPORT.md`](docs/PHASE_B_COMPLETION_REPORT.md), [`docs/PHASE_C_COMPLETION_REPORT.md`](docs/PHASE_C_COMPLETION_REPORT.md), and [`docs/PHASE_D_COMPLETION_REPORT.md`](docs/PHASE_D_COMPLETION_REPORT.md): phase completion reports and verification evidence.
+- [`docs/PHASE_A_COMPLETION_REPORT.md`](docs/PHASE_A_COMPLETION_REPORT.md), [`docs/PHASE_B_COMPLETION_REPORT.md`](docs/PHASE_B_COMPLETION_REPORT.md), [`docs/PHASE_C_COMPLETION_REPORT.md`](docs/PHASE_C_COMPLETION_REPORT.md), [`docs/PHASE_D_COMPLETION_REPORT.md`](docs/PHASE_D_COMPLETION_REPORT.md), and [`docs/PHASE_D1_COMPLETION_REPORT.md`](docs/PHASE_D1_COMPLETION_REPORT.md): phase completion & D.1 operational readiness reports.
+- [`docs/PHASE_D1_OPERATIONAL_READINESS_AUDIT.md`](docs/PHASE_D1_OPERATIONAL_READINESS_AUDIT.md), [`docs/PHASE_D1_SECURITY_REVIEW.md`](docs/PHASE_D1_SECURITY_REVIEW.md), [`docs/PHASE_D1_E2E_DRILL_REPORT.md`](docs/PHASE_D1_E2E_DRILL_REPORT.md), and [`docs/CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md`](docs/CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md): D.1 audit, security matrix, 14-step/Playwright drill, and 9-category import specification.
 - [`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md) and [`docs/REMAINING_PROJECT_ROADMAP.md`](docs/REMAINING_PROJECT_ROADMAP.md): persisted Chandrapur datasets vs verified external blockers and next milestones.
 - [`docs/AGENT.md`](docs/AGENT.md), [`docs/COSTCUT.md`](docs/COSTCUT.md), [`docs/INFO.md`](docs/INFO.md), [`docs/INDEX.md`](docs/INDEX.md): engineering rules, decision history, and full doc index.
 
 ## 13. Current status and known limitations
 
-- **Phases A, B, C & D status:** Hybrid `FastAPI` + `PostGIS 3.4` (`Alembic 0006_phase_d_operations_rbac`) + `Rust PyO3` kernels (`18/18` Rust tests passing; `9,430` real HAND rows across `1,886` localities), event-specific ML pipeline & explainer, 12-layer Flood Digital Twin with Phase D operational overlays, and authenticated 6-role RBAC Emergency Operations Console (`/operations`, `/incidents`, `/shelters`, `/resources`, `/assignments`, `/road-closures`, `/audit` + DB-triggered immutable `audit_events`) are implemented and verified (`60/60` backend tests, `21/21` frontend Vitest tests, Playwright live 13-step E2E workflow).
+- **Phases A, B, C, D & D.1 status:** Hybrid `FastAPI` + `PostGIS 3.4` (`Alembic 0007_phase_d1_imports_contacts`) + `Rust PyO3` kernels (`18/18` Rust tests passing; `9,430` real HAND rows across `1,886` localities), event-specific ML pipeline & explainer, 12-layer Flood Digital Twin with Phase D operational overlays, and hardened 6-role RBAC Emergency Operations Console (`/operations`, `/incidents`, `/shelters`, `/resources`, `/assignments`, `/road-closures`, `/imports`, `/audit` + DB-triggered immutable `audit_events` + CSV/GeoJSON two-stage import) are implemented and verified (`63/63` backend tests, `22/22` frontend Vitest tests, Playwright live 13-step E2E workflow).
 - **Domain & data limitations:** Official LGD bulk download is CAPTCHA-gated; `weather_observations`, `hydrological_observations`, dated Chandrapur `flood_events`, verified village-level `locality_flood_labels`, verified `shelters` / `response_resources` / `road_closures`, and hydraulic bathymetry/rating curves remain `0` rows awaiting verified external acquisition (`can_train_supervised_model=false`, `can_run_physical_simulation=false`). Real emergencies must continue to go to **112**.
 
 ---

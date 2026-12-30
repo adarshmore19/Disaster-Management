@@ -36,6 +36,7 @@ const PRIMARY_NAV: NavItem[] = [
   { label: "Resources", href: "/resources", tag: "OPS", Icon: DatabaseIcon },
   { label: "Assignments", href: "/assignments", tag: "OPS", Icon: ActivityIcon },
   { label: "Road Closures", href: "/road-closures", tag: "OPS", Icon: AlertTriangleIcon },
+  { label: "Imports", href: "/imports", tag: "DATA", Icon: DatabaseIcon },
   { label: "Digital Twin", href: "/digital-twin", tag: "TWIN", Icon: MapLayersIcon },
   { label: "Predictions", href: "/predictions", tag: "ML", Icon: AlertTriangleIcon },
   { label: "GIS Map", href: "/map", tag: "GIS", Icon: MapLayersIcon },
@@ -99,7 +100,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
             <div className="flex flex-wrap items-center gap-2">
               {session?.authenticated ? (
-                <div className="flex items-center gap-2 rounded-[4px] border border-ok-border/50 bg-ok-bg/60 px-2.5 py-1 text-[11px] text-ok-fg">
+                <div className="flex flex-wrap items-center gap-2 rounded-[4px] border border-ok-border/50 bg-ok-bg/60 px-2.5 py-1 text-[11px] text-ok-fg">
                   <span className="font-medium">
                     {session.full_name ?? session.username ?? session.actor_id}
                   </span>

@@ -33,6 +33,7 @@ def list_assignments_endpoint(
     _actor: Annotated[ActorContext, Depends(require_permission("assignments:view"))],
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     incident_id: Annotated[uuid.UUID | None, Query()] = None,
+    include_test_data: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> AssignmentListResponse:
@@ -41,6 +42,7 @@ def list_assignments_endpoint(
         db,
         status_filter=status_filter,
         incident_id=incident_id,
+        include_test_data=include_test_data,
         limit=limit,
         offset=offset,
     )

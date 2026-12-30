@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -47,6 +48,8 @@ from app.schemas.operations import (
     ResourceUpdateRequest,
 )
 
+logger = logging.getLogger(__name__)
+
 ASSIGNMENT_TRANSITIONS: dict[str, set[str]] = {
     "pending": {"accepted", "declined", "cancelled"},
     "accepted": {"en_route", "on_scene", "in_progress", "completed", "cancelled"},
@@ -75,6 +78,7 @@ def _serialize_resource(res: ResponseResource, *, geojson_str: str | None) -> Re
         assigned_responder_id=(
             str(res.assigned_responder_id) if res.assigned_responder_id else None
         ),
+        is_test_data=res.is_test_data,
         version=res.version,
         created_at=res.created_at,
         updated_at=res.updated_at,
@@ -100,6 +104,7 @@ def create_resource(
         locality_id=payload.locality_id,
         availability_status=payload.availability_status,
         responsible_organization=payload.responsible_organization.strip(),
+        is_test_data=payload.is_test_data,
         version=1,
         created_at=now,
         updated_at=now,
@@ -168,10 +173,13 @@ def list_resources(
     availability_filter: str | None = None,
     category_filter: str | None = None,
     search: str | None = None,
+    include_test_data: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> ResourceListResponse:
     stmt = select(ResponseResource, geojson_col_expr(ResponseResource.geom).label("geojson"))
+    if not include_test_data:
+        stmt = stmt.where(ResponseResource.is_test_data.is_(False))
     if availability_filter:
         stmt = stmt.where(ResponseResource.availability_status == availability_filter)
     if category_filter:
@@ -249,6 +257,10 @@ def assign_resource(
     assert_version(res.version, payload.expected_version, "Resource")
 
     if res.availability_status not in {"available", "reserved"}:
+        logger.warning(
+            "Resource double-assignment or unavailable allocation rejected",
+            extra={"status_code": 409},
+        )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
@@ -366,12 +378,14 @@ def release_resource(
     return get_resource_detail(db, res.id)
 
 
-def resources_geojson(db: Session) -> dict[str, Any]:
-    rows = db.execute(
+def resources_geojson(db: Session, *, include_test_data: bool = False) -> dict[str, Any]:
+    stmt = (
         select(ResponseResource, geojson_col_expr(ResponseResource.geom).label("geojson"))
         .where(ResponseResource.geom.is_not(None))
-        .limit(500)
-    ).all()
+    )
+    if not include_test_data:
+        stmt = stmt.where(ResponseResource.is_test_data.is_(False))
+    rows = db.execute(stmt.limit(500)).all()
     return {
         "type": "FeatureCollection",
         "features": [
@@ -386,6 +400,7 @@ def resources_geojson(db: Session) -> dict[str, Any]:
                     "quantity": r.ResponseResource.quantity,
                     "unit": r.ResponseResource.unit,
                     "availability_status": r.ResponseResource.availability_status,
+                    "is_test_data": r.ResponseResource.is_test_data,
                 },
             }
             for r in rows
@@ -500,9 +515,21 @@ def create_assignment(
                     status_code=status.HTTP_404_NOT_FOUND, detail=f"Resource {rid} not found."
                 )
             if r.availability_status not in {"available", "reserved"}:
+                logger.warning(
+                    "Assignment resource allocation rejected due to resource contention",
+                    extra={"status_code": 409},
+                )
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"Resource '{r.name}' already '{r.availability_status}'.",
+                )
+            if r.is_test_data != inc.is_test_data:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=(
+                        "Cannot mix synthetic test fixtures with operational records "
+                        "in an assignment."
+                    ),
                 )
             locked_resources.append(r)
 
@@ -581,10 +608,15 @@ def list_assignments(
     *,
     status_filter: str | None = None,
     incident_id: uuid.UUID | None = None,
+    include_test_data: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> AssignmentListResponse:
     stmt = select(ResponseAssignment)
+    if not include_test_data:
+        stmt = stmt.join(Incident, Incident.id == ResponseAssignment.incident_id).where(
+            Incident.is_test_data.is_(False)
+        )
     if status_filter:
         stmt = stmt.where(ResponseAssignment.status == status_filter)
     if incident_id is not None:

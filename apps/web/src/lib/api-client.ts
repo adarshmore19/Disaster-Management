@@ -21,6 +21,7 @@ import { clientEnv } from "@/lib/env";
 import type {
   AssignmentItem,
   AuditEventItem,
+  ControlRoomContactItem,
   DataSourceSummary,
   DigitalTwinLocalityDossierResponse,
   DigitalTwinLocalityOverlayResponse,
@@ -42,6 +43,7 @@ import type {
   LgdReconciliationSummaryResponse,
   LocalityDetailResponse,
   LocalitySummaryProperties,
+  OperationalImportBatchItem,
   OperationsOverviewResponse,
   PaginatedListResponse,
   PredictionModelRunListResponse,
@@ -49,6 +51,7 @@ import type {
   ReadinessResponse,
   ResourceDetailResponse,
   ResourceItem,
+  ResponderRosterItem,
   RiverSegmentProperties,
   RoadClosureItem,
   SessionActorResponse,
@@ -974,4 +977,80 @@ export async function fetchRoadClosuresGeoJson(
   signal?: AbortSignal
 ): Promise<GeoJsonFeatureCollectionResponse<Record<string, unknown>>> {
   return getJson(`/api/v1/road-closures/geojson?verified_only=${verifiedOnly}`, baseUrl, signal);
+}
+
+export async function fetchResponderRoster(
+  baseUrl?: string,
+  signal?: AbortSignal
+): Promise<ResponderRosterItem[]> {
+  return getJson<ResponderRosterItem[]>("/api/v1/auth/responders", baseUrl, signal);
+}
+
+export async function changeOwnPassword(
+  payload: { current_password: string; new_password: string },
+  baseUrl?: string
+): Promise<{ status: string; revoked_other_sessions: string }> {
+  return postJson("/api/v1/auth/change-password", payload, baseUrl);
+}
+
+export async function fetchImportBatches(
+  params?: { category?: string; limit?: number; offset?: number },
+  baseUrl?: string,
+  signal?: AbortSignal
+): Promise<PaginatedListResponse<OperationalImportBatchItem>> {
+  return getJson(`/api/v1/operations/imports${buildQuery(params)}`, baseUrl, signal);
+}
+
+export async function previewOperationalImport(
+  payload: {
+    category: string;
+    source_format: "csv" | "geojson";
+    filename: string;
+    source_organization: string;
+    input_crs: "EPSG:4326" | "EPSG:32644";
+    last_verified_at?: string;
+    is_test_data?: boolean;
+    content: string;
+  },
+  baseUrl?: string
+): Promise<OperationalImportBatchItem> {
+  return postJson("/api/v1/operations/imports/preview", payload, baseUrl);
+}
+
+export async function approveOperationalImport(
+  batchId: string,
+  payload: { approval_note?: string },
+  baseUrl?: string
+): Promise<OperationalImportBatchItem> {
+  return postJson(
+    `/api/v1/operations/imports/${encodeURIComponent(batchId)}/approve`,
+    payload,
+    baseUrl
+  );
+}
+
+export async function fetchContacts(
+  params?: { include_test_data?: boolean; limit?: number; offset?: number },
+  baseUrl?: string,
+  signal?: AbortSignal
+): Promise<PaginatedListResponse<ControlRoomContactItem>> {
+  return getJson(`/api/v1/operations/contacts${buildQuery(params)}`, baseUrl, signal);
+}
+
+export async function createContact(
+  payload: {
+    organization: string;
+    role_title: string;
+    contact_name?: string;
+    phone_number?: string;
+    alternate_phone?: string;
+    email?: string;
+    taluka_scope?: string;
+    source_dataset?: string;
+    last_verified_at?: string;
+    is_test_data?: boolean;
+  },
+  baseUrl?: string
+): Promise<ControlRoomContactItem> {
+  return postJson("/api/v1/operations/contacts", payload, baseUrl);
 }

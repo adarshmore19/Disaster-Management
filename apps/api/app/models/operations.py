@@ -133,6 +133,7 @@ class Incident(Base):
         UUID(as_uuid=True), ForeignKey("user_accounts.id", ondelete="SET NULL"), nullable=True
     )
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_test_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_by: Mapped[str] = mapped_column(String(120), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -212,6 +213,7 @@ class Shelter(Base):
     )
     verified_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     data_source: Mapped[str] = mapped_column(String(120), nullable=False, default="manual_entry")
+    is_test_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -250,6 +252,7 @@ class ResponseResource(Base):
     assigned_responder_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("user_accounts.id", ondelete="SET NULL"), nullable=True
     )
+    is_test_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -405,6 +408,7 @@ class RoadClosure(Base):
     reported_by: Mapped[str] = mapped_column(String(120), nullable=False)
     verified_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     evidence_references: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    is_test_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -435,3 +439,76 @@ class RoadClosureHistory(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     closure: Mapped[RoadClosure] = relationship(back_populates="history")
+
+
+class OperationalImportBatch(Base):
+    """Staged CSV/GeoJSON operational data import with validation & explicit officer approval."""
+
+    __tablename__ = "operational_import_batches"
+    __table_args__ = (
+        CheckConstraint(
+            "total_rows >= 0 AND valid_rows >= 0 AND invalid_rows >= 0",
+            name="import_batches_counts_nonneg",
+        ),
+        Index("ix_import_batches_cat_status", "category", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    category: Mapped[str] = mapped_column(String(48), nullable=False)
+    source_format: Mapped[str] = mapped_column(String(16), nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_checksum_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_organization: Mapped[str] = mapped_column(String(160), nullable=False)
+    last_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    input_crs: Mapped[str] = mapped_column(String(32), nullable=False, default="EPSG:4326")
+    is_test_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="previewed")
+    total_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    valid_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    invalid_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duplicate_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    validation_errors_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    duplicate_details_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    normalized_rows_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    uploaded_by: Mapped[str] = mapped_column(String(120), nullable=False)
+    approved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    approval_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ControlRoomContact(Base):
+    """Official district emergency control-room and partner contact directory."""
+
+    __tablename__ = "control_room_contacts"
+    __table_args__ = (
+        Index("ix_control_room_contacts_verif_active", "verification_status", "is_active"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    organization: Mapped[str] = mapped_column(String(160), nullable=False)
+    role_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    contact_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    phone_number: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    alternate_phone: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    taluka_scope: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="unverified"
+    )
+    source_dataset: Mapped[str] = mapped_column(String(120), nullable=False)
+    last_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_test_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

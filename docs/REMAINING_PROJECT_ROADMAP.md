@@ -1,6 +1,6 @@
-# Remaining SentinelAI Roadmap (Post Phase D)
+# Remaining SentinelAI Roadmap (Post Phase D.1)
 
-Phases A (architecture & Rust kernels), B (event-specific ML dataset/training/explainability pipeline), C (Chandrapur Flood Digital Twin), and D (Emergency Operations, Authentication/RBAC, Incident/Shelter/Resource/Assignment/Road Closure Workflows & Immutable Audit Trail) software foundations are implemented and verified.
+Phases A (architecture & Rust kernels), B (event-specific ML dataset/training/explainability pipeline), C (Chandrapur Flood Digital Twin), D (Emergency Operations, RBAC, Incident/Shelter/Resource/Assignment/Road Closure Workflows & Immutable Audit Trail), and D.1 (Security/Concurrency Hardening, 9-Category CSV/GeoJSON Import Pipeline, 14-Step Chandrapur Drill & Playwright E2E) software foundations are implemented and verified.
 
 Remaining progression depends on **external data acquisition**, **hydrodynamic inputs**, and **deployment hardening**:
 

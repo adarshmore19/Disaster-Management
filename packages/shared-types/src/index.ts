@@ -763,8 +763,80 @@ export interface OperationsOverviewResponse {
   resources: Record<string, number>;
   shelters: Record<string, number>;
   road_closures: Record<string, number>;
+  data_quality?: {
+    missing_datasets?: string[];
+    verified_contacts?: number;
+    published_import_batches?: number;
+    excluded_test_incidents?: number;
+    route_safety_disclaimer?: string;
+  };
   recent_incidents: IncidentItem[];
   recent_assignments: AssignmentItem[];
   recent_closures: RoadClosureItem[];
   recent_audit: AuditEventItem[];
+}
+
+export interface ResponderRosterItem {
+  id: string;
+  username: string;
+  full_name: string;
+  role: string;
+  organization: string | null;
+  is_active: boolean;
+}
+
+export interface OperationalImportErrorItem {
+  row_number: number;
+  field: string;
+  message: string;
+}
+
+export interface OperationalImportDuplicateItem {
+  row_number: number;
+  identifier: string;
+  match_type: string;
+  existing_id: string | null;
+}
+
+export interface OperationalImportBatchItem {
+  id: string;
+  category: string;
+  source_format: string;
+  filename: string;
+  file_checksum_sha256: string;
+  source_organization: string;
+  last_verified_at: string | null;
+  input_crs: string;
+  is_test_data: boolean;
+  status: string;
+  total_rows: number;
+  valid_rows: number;
+  invalid_rows: number;
+  duplicate_rows: number;
+  validation_errors: OperationalImportErrorItem[];
+  duplicate_details: OperationalImportDuplicateItem[];
+  preview_sample: Array<Record<string, unknown>>;
+  uploaded_by: string;
+  approved_by: string | null;
+  approval_note: string | null;
+  created_at: string;
+  published_at: string | null;
+}
+
+export interface ControlRoomContactItem {
+  id: string;
+  organization: string;
+  role_title: string;
+  contact_name: string | null;
+  phone_number: string | null;
+  alternate_phone: string | null;
+  email: string | null;
+  taluka_scope: string | null;
+  verification_status: string;
+  source_dataset: string;
+  last_verified_at: string | null;
+  is_active: boolean;
+  is_test_data: boolean;
+  created_at: string;
+  updated_at: string;
 }

@@ -36,9 +36,12 @@ def get_shelters_geojson_endpoint(
     db: Annotated[Session, Depends(get_db)],
     _actor: Annotated[ActorContext, Depends(require_permission("shelters:view"))],
     verified_only: Annotated[bool, Query()] = True,
+    include_test_data: Annotated[bool, Query()] = False,
 ) -> dict[str, Any]:
     """Return EPSG:4326 GeoJSON of shelters (defaults to verified shelters only)."""
-    return shelters_geojson(db, verified_only=verified_only)
+    return shelters_geojson(
+        db, verified_only=verified_only, include_test_data=include_test_data
+    )
 
 
 @router.get("", response_model=ShelterListResponse)
@@ -47,6 +50,7 @@ def list_shelters_endpoint(
     _actor: Annotated[ActorContext, Depends(require_permission("shelters:view"))],
     operational_status: Annotated[str | None, Query()] = None,
     verification_status: Annotated[str | None, Query()] = None,
+    include_test_data: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ShelterListResponse:
@@ -55,6 +59,7 @@ def list_shelters_endpoint(
         db,
         status_filter=operational_status,
         verification_filter=verification_status,
+        include_test_data=include_test_data,
         limit=limit,
         offset=offset,
     )

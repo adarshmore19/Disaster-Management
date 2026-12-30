@@ -76,6 +76,7 @@ def serialize_incident(
         assigned_officer_id=str(inc.assigned_officer_id) if inc.assigned_officer_id else None,
         assigned_officer_name=officer_name,
         rejection_reason=inc.rejection_reason,
+        is_test_data=inc.is_test_data,
         version=inc.version,
         created_by=inc.created_by,
         created_at=inc.created_at,
@@ -129,6 +130,7 @@ def create_incident(
         reporter_name=payload.reporter_name,
         reporter_contact=payload.reporter_contact,
         evidence_references=payload.evidence_references,
+        is_test_data=payload.is_test_data,
         version=1,
         created_by=actor.actor_id,
         created_at=now,
@@ -209,6 +211,7 @@ def list_incidents(
     verification_filter: str | None = None,
     locality_id: int | None = None,
     search: str | None = None,
+    include_test_data: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> IncidentListResponse:
@@ -222,6 +225,8 @@ def list_incidents(
         .outerjoin(Locality, Locality.id == Incident.locality_id)
         .outerjoin(UserAccount, UserAccount.id == Incident.assigned_officer_id)
     )
+    if not include_test_data:
+        stmt = stmt.where(Incident.is_test_data.is_(False))
     if status_filter:
         stmt = stmt.where(Incident.status == status_filter)
     if severity_filter:
@@ -264,7 +269,7 @@ def update_incident(
     *,
     actor: ActorContext,
 ) -> IncidentDetailResponse:
-    inc = db.get(Incident, incident_id)
+    inc = db.scalar(select(Incident).where(Incident.id == incident_id).with_for_update())
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
     assert_version(inc.version, payload.expected_version, "Incident")
@@ -311,7 +316,7 @@ def verify_incident(
     *,
     actor: ActorContext,
 ) -> IncidentDetailResponse:
-    inc = db.get(Incident, incident_id)
+    inc = db.scalar(select(Incident).where(Incident.id == incident_id).with_for_update())
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
     assert_version(inc.version, payload.expected_version, "Incident")
@@ -370,7 +375,7 @@ def reject_incident(
     *,
     actor: ActorContext,
 ) -> IncidentDetailResponse:
-    inc = db.get(Incident, incident_id)
+    inc = db.scalar(select(Incident).where(Incident.id == incident_id).with_for_update())
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
     assert_version(inc.version, payload.expected_version, "Incident")
@@ -426,7 +431,7 @@ def assign_incident_officer(
     *,
     actor: ActorContext,
 ) -> IncidentDetailResponse:
-    inc = db.get(Incident, incident_id)
+    inc = db.scalar(select(Incident).where(Incident.id == incident_id).with_for_update())
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
     assert_version(inc.version, payload.expected_version, "Incident")
@@ -491,7 +496,7 @@ def transition_incident_status(
     *,
     actor: ActorContext,
 ) -> IncidentDetailResponse:
-    inc = db.get(Incident, incident_id)
+    inc = db.scalar(select(Incident).where(Incident.id == incident_id).with_for_update())
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
     assert_version(inc.version, payload.expected_version, "Incident")
@@ -544,15 +549,17 @@ def add_incident_note(
     *,
     actor: ActorContext,
 ) -> IncidentDetailResponse:
-    inc = db.get(Incident, incident_id)
+    inc = db.scalar(select(Incident).where(Incident.id == incident_id).with_for_update())
     if inc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
+    assert_version(inc.version, payload.expected_version, "Incident")
 
     now = datetime.now(UTC)
     if payload.evidence_references:
         inc.evidence_references = list(
             dict.fromkeys([*inc.evidence_references, *payload.evidence_references])
         )
+    inc.version += 1
     inc.updated_at = now
     db.add(
         IncidentHistory(
@@ -583,11 +590,14 @@ def incidents_geojson(
     *,
     actor: ActorContext,
     verified_only: bool = False,
+    include_test_data: bool = False,
 ) -> dict[str, Any]:
     stmt = (
         select(Incident, geojson_col_expr(Incident.geom).label("geojson"))
         .where(Incident.geom.is_not(None))
     )
+    if not include_test_data:
+        stmt = stmt.where(Incident.is_test_data.is_(False))
     if verified_only:
         stmt = stmt.where(Incident.verification_status == "verified")
     rows = db.execute(stmt.order_by(Incident.updated_at.desc()).limit(500)).all()
@@ -607,6 +617,7 @@ def incidents_geojson(
                     "status": r.Incident.status,
                     "verification_status": r.Incident.verification_status,
                     "is_verified": r.Incident.verification_status == "verified",
+                    "is_test_data": r.Incident.is_test_data,
                     "reporter_name": r.Incident.reporter_name if include_pii else None,
                 },
             }

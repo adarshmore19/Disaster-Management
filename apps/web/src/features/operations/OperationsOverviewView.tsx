@@ -164,11 +164,47 @@ export function OperationsOverviewView() {
         </section>
       ) : null}
 
+      {data?.data_quality && (
+        <section className="rounded-[6px] border border-warn-border/60 bg-warn-bg/30 p-4 text-xs space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-warn-fg">
+              Operational Data Readiness & Epistemic Boundary
+            </span>
+            <Link href="/imports" className="font-mono text-[11px] font-medium text-accent hover:underline">
+              Open CSV/GeoJSON Import & Contacts Console →
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-4 font-mono text-[11px] text-ink">
+            <span>
+              Published Import Batches: {data.data_quality.published_import_batches ?? 0}
+            </span>
+            <span>
+              Verified Contacts: {data.data_quality.verified_contacts ?? 0}
+            </span>
+            <span>
+              Test Fixtures Isolated: {data.data_quality.excluded_test_incidents ?? 0}
+            </span>
+          </div>
+          {data.data_quality.missing_datasets && data.data_quality.missing_datasets.length > 0 && (
+            <p className="break-words text-[11px] text-ink-muted">
+              Missing real district datasets (honest empty state):{" "}
+              <strong className="break-all text-ink">
+                {data.data_quality.missing_datasets.join(", ")}
+              </strong>
+              .
+            </p>
+          )}
+          {data.data_quality.route_safety_disclaimer && (
+            <p className="text-[11px] text-ink-muted">{data.data_quality.route_safety_disclaimer}</p>
+          )}
+        </section>
+      )}
+
       {data && (
         <section className="grid gap-4 lg:grid-cols-2">
           {/* Recent Incidents */}
-          <div className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-line pb-2">
+          <div className="min-w-0 rounded-[6px] border border-line bg-surface p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
               <h3 className="text-sm font-semibold text-ink">Recent Incidents</h3>
               <Link href="/incidents" className="font-mono text-[11px] text-accent hover:underline">
                 Manage Incidents →
@@ -181,9 +217,9 @@ export function OperationsOverviewView() {
                 {data.recent_incidents.map((inc) => (
                   <li
                     key={inc.id}
-                    className="flex items-center justify-between gap-2 rounded-[4px] border border-line bg-surface-raised px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-line bg-surface-raised px-3 py-2"
                   >
-                    <Link href={`/incidents/${inc.id}`} className="font-medium text-ink hover:underline">
+                    <Link href={`/incidents/${inc.id}`} className="min-w-0 break-words font-medium text-ink hover:underline">
                       {inc.title}
                     </Link>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -209,7 +245,7 @@ export function OperationsOverviewView() {
           </div>
 
           {/* Recent Assignments */}
-          <div className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
+          <div className="min-w-0 rounded-[6px] border border-line bg-surface p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-line pb-2">
               <h3 className="text-sm font-semibold text-ink">Recent Assignments</h3>
               <Link href="/assignments" className="font-mono text-[11px] text-accent hover:underline">
@@ -248,7 +284,7 @@ export function OperationsOverviewView() {
           </div>
 
           {/* Recent Road Closures */}
-          <div className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
+          <div className="min-w-0 rounded-[6px] border border-line bg-surface p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-line pb-2">
               <h3 className="text-sm font-semibold text-ink">Recent Road Closures</h3>
               <Link href="/road-closures" className="font-mono text-[11px] text-accent hover:underline">
@@ -281,7 +317,7 @@ export function OperationsOverviewView() {
           </div>
 
           {/* Recent Officer & Audit Activity */}
-          <div className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
+          <div className="min-w-0 rounded-[6px] border border-line bg-surface p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-line pb-2">
               <h3 className="text-sm font-semibold text-ink">Recent Audit Activity</h3>
               <Link href="/audit" className="font-mono text-[11px] text-accent hover:underline">

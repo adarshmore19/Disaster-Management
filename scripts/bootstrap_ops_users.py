@@ -60,14 +60,19 @@ DEFAULT_DEV_ACCOUNTS: tuple[tuple[str, str, str, str, str], ...] = (
 
 def main() -> int:
     settings = get_settings()
-    if settings.environment == "production" and not os.environ.get("SENTINEL_BOOTSTRAP_PASSWORD"):
-        print("SENTINEL_BOOTSTRAP_PASSWORD is required in production.", file=sys.stderr)
-        return 1
+    env_pw = os.environ.get("SENTINEL_BOOTSTRAP_PASSWORD", "").strip()
+    if settings.environment in {"production", "staging"}:
+        if not env_pw or len(env_pw) < 12 or env_pw == "SentinelOps!2026":
+            print(
+                "SENTINEL_BOOTSTRAP_PASSWORD (>= 12 non-default chars) is required in staging/production.",
+                file=sys.stderr,
+            )
+            return 1
     if settings.database_url is None:
         print("DATABASE_URL must be configured.", file=sys.stderr)
         return 1
 
-    password = os.environ.get("SENTINEL_BOOTSTRAP_PASSWORD", "SentinelOps!2026")
+    password = env_pw or "SentinelOps!2026"
     db_manager = DatabaseManager(settings)
     assert db_manager.session_factory is not None
     created = 0

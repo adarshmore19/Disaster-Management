@@ -11,6 +11,7 @@ from pyproj import Transformer
 from shapely import transform as shapely_transform
 from shapely import wkb as shapely_wkb
 from shapely.geometry import Point, shape
+from shapely.validation import explain_validity
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -57,6 +58,11 @@ def geojson_geometry_to_utm_wkb(geojson_geom: dict[str, Any] | None) -> bytes | 
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Geometry must not be empty.",
+        )
+    if not geom.is_valid:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Invalid geometry topology: {explain_validity(geom)}",
         )
     tf = _transformer_4326_to_32644()
     projected = shapely_transform(geom, tf.transform, interleaved=False)

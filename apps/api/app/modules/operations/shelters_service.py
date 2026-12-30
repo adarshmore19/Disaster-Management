@@ -55,6 +55,7 @@ def serialize_shelter(
         verification_status=sh.verification_status,
         verified_by=sh.verified_by,
         data_source=sh.data_source,
+        is_test_data=sh.is_test_data,
         version=sh.version,
         created_at=sh.created_at,
         updated_at=sh.updated_at,
@@ -106,6 +107,7 @@ def create_shelter(
         operational_status="unverified",
         verification_status="unverified",
         data_source=payload.data_source,
+        is_test_data=payload.is_test_data,
         version=1,
         created_at=now,
         updated_at=now,
@@ -128,6 +130,7 @@ def list_shelters(
     *,
     status_filter: str | None = None,
     verification_filter: str | None = None,
+    include_test_data: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> ShelterListResponse:
@@ -136,6 +139,8 @@ def list_shelters(
         geojson_col_expr(Shelter.geom).label("geojson"),
         Locality.name.label("locality_name"),
     ).outerjoin(Locality, Locality.id == Shelter.locality_id)
+    if not include_test_data:
+        stmt = stmt.where(Shelter.is_test_data.is_(False))
     if status_filter:
         stmt = stmt.where(Shelter.operational_status == status_filter)
     if verification_filter:
@@ -310,11 +315,15 @@ def update_shelter_occupancy(
     return _fetch_shelter_item(db, sh.id)
 
 
-def shelters_geojson(db: Session, *, verified_only: bool = True) -> dict[str, Any]:
+def shelters_geojson(
+    db: Session, *, verified_only: bool = True, include_test_data: bool = False
+) -> dict[str, Any]:
     stmt = (
         select(Shelter, geojson_col_expr(Shelter.geom).label("geojson"))
         .where(Shelter.geom.is_not(None))
     )
+    if not include_test_data:
+        stmt = stmt.where(Shelter.is_test_data.is_(False))
     if verified_only:
         stmt = stmt.where(Shelter.verification_status == "verified")
     rows = db.execute(stmt.order_by(Shelter.name.asc()).limit(500)).all()
@@ -334,6 +343,7 @@ def shelters_geojson(db: Session, *, verified_only: bool = True) -> dict[str, An
                     "current_occupancy": r.Shelter.current_occupancy,
                     "available_capacity": max(0, r.Shelter.capacity - r.Shelter.current_occupancy),
                     "is_verified": r.Shelter.verification_status == "verified",
+                    "is_test_data": r.Shelter.is_test_data,
                 },
             }
             for r in rows

@@ -35,9 +35,12 @@ def get_road_closures_geojson_endpoint(
     db: Annotated[Session, Depends(get_db)],
     _actor: Annotated[ActorContext, Depends(require_permission("closures:view"))],
     verified_only: Annotated[bool, Query()] = True,
+    include_test_data: Annotated[bool, Query()] = False,
 ) -> dict[str, Any]:
     """Return EPSG:4326 GeoJSON of road closures (defaults to verified operational closures)."""
-    return road_closures_geojson(db, verified_only=verified_only)
+    return road_closures_geojson(
+        db, verified_only=verified_only, include_test_data=include_test_data
+    )
 
 
 @router.get("", response_model=RoadClosureListResponse)
@@ -46,6 +49,7 @@ def list_road_closures_endpoint(
     _actor: Annotated[ActorContext, Depends(require_permission("closures:view"))],
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     verification_status: Annotated[str | None, Query()] = None,
+    include_test_data: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> RoadClosureListResponse:
@@ -54,6 +58,7 @@ def list_road_closures_endpoint(
         db,
         status_filter=status_filter,
         verification_filter=verification_status,
+        include_test_data=include_test_data,
         limit=limit,
         offset=offset,
     )

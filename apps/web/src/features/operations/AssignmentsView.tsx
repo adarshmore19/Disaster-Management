@@ -17,20 +17,28 @@ import {
   fetchAssignments,
   fetchIncidents,
   fetchResources,
-  fetchStaffUsers,
+  fetchResponderRoster,
   progressAssignment,
 } from "@/lib/api-client";
 import { MOTION_DURATION, MOTION_EASE_OUT_EXPO } from "@/lib/motion";
-import type { AssignmentItem, IncidentItem, ResourceItem, UserAccountItem } from "@/types/api";
+import type {
+  AssignmentItem,
+  IncidentItem,
+  ResourceItem,
+  ResponderRosterItem,
+} from "@/types/api";
 
 export function AssignmentsView() {
   const { hasPermission } = useOpsSession();
   const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
   const [resources, setResources] = useState<ResourceItem[]>([]);
-  const [staff, setStaff] = useState<UserAccountItem[]>([]);
+  const [staff, setStaff] = useState<ResponderRosterItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
+  const [declineReason, setDeclineReason] = useState("");
+  const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
 
   const [incidentId, setIncidentId] = useState("");
   const [responderId, setResponderId] = useState("");
@@ -46,7 +54,7 @@ export function AssignmentsView() {
         fetchAssignments({ limit: 100 }),
         fetchIncidents({ verification_status: "verified", limit: 50 }),
         fetchResources({ availability_status: "available", limit: 50 }),
-        fetchStaffUsers().catch(() => [] as UserAccountItem[]),
+        fetchResponderRoster().catch(() => [] as ResponderRosterItem[]),
       ]);
       setAssignments(asgnList.items);
       setIncidents(incList.items);
@@ -261,17 +269,55 @@ export function AssignmentsView() {
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        const reason = window.prompt("Decline reason:");
-                        if (!reason) return;
-                        await declineAssignment(a.id, { reason, expected_version: a.version });
-                        await load();
+                      onClick={() => {
+                        setDeclineTargetId(a.id);
+                        setDeclineReason("");
                       }}
                       className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg"
                     >
                       Decline
                     </button>
                   </>
+                )}
+                {canUpdateProgress && declineTargetId === a.id && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (declineReason.trim().length < 3) return;
+                      await declineAssignment(a.id, {
+                        reason: declineReason.trim(),
+                        expected_version: a.version,
+                      });
+                      setDeclineTargetId(null);
+                      setDeclineReason("");
+                      await load();
+                    }}
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      required
+                      minLength={3}
+                      aria-label={`Decline reason for ${a.id}`}
+                      value={declineReason}
+                      onChange={(e) => setDeclineReason(e.target.value)}
+                      placeholder="Mandatory decline reason..."
+                      className="rounded-[3px] border border-line bg-surface-raised px-2 py-1 text-[11px] text-ink"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-[3px] border border-danger-border bg-danger-bg px-2 py-1 text-[11px] font-medium text-danger-fg"
+                    >
+                      Confirm Decline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeclineTargetId(null)}
+                      className="rounded-[3px] border border-line px-2 py-1 text-[11px] text-ink-muted"
+                    >
+                      Back
+                    </button>
+                  </form>
                 )}
                 {canUpdateProgress && ["accepted", "en_route", "on_scene"].includes(a.status) && (
                   <button
@@ -307,22 +353,40 @@ export function AssignmentsView() {
                     </button>
                   )}
                 {canCreate &&
-                  !["completed", "cancelled", "declined"].includes(a.status) && (
+                  !["completed", "cancelled", "declined"].includes(a.status) &&
+                  (cancelTargetId === a.id ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await cancelAssignment(a.id, {
+                            reason: "Cancelled by officer",
+                            expected_version: a.version,
+                          });
+                          setCancelTargetId(null);
+                          await load();
+                        }}
+                        className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg"
+                      >
+                        Confirm Cancel & Release
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCancelTargetId(null)}
+                        className="rounded-[3px] border border-line px-2 py-1 text-ink-muted"
+                      >
+                        Keep
+                      </button>
+                    </span>
+                  ) : (
                     <button
                       type="button"
-                      onClick={async () => {
-                        if (!window.confirm("Cancel assignment and release allocated resources?")) return;
-                        await cancelAssignment(a.id, {
-                          reason: "Cancelled by officer",
-                          expected_version: a.version,
-                        });
-                        await load();
-                      }}
+                      onClick={() => setCancelTargetId(a.id)}
                       className="rounded-[3px] border border-line-strong bg-surface-raised px-2.5 py-1 text-ink"
                     >
                       Cancel
                     </button>
-                  )}
+                  ))}
               </div>
             </div>
           ))

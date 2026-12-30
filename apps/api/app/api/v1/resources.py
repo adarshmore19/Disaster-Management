@@ -35,9 +35,10 @@ router = APIRouter(prefix="/resources", tags=["resources"])
 def get_resources_geojson_endpoint(
     db: Annotated[Session, Depends(get_db)],
     _actor: Annotated[ActorContext, Depends(require_permission("resources:view"))],
+    include_test_data: Annotated[bool, Query()] = False,
 ) -> dict[str, Any]:
     """Return EPSG:4326 GeoJSON for resources with verified spatial coordinates."""
-    return resources_geojson(db)
+    return resources_geojson(db, include_test_data=include_test_data)
 
 
 @router.get("", response_model=ResourceListResponse)
@@ -47,6 +48,7 @@ def list_resources_endpoint(
     availability_status: Annotated[str | None, Query()] = None,
     category: Annotated[str | None, Query()] = None,
     search: Annotated[str | None, Query()] = None,
+    include_test_data: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ResourceListResponse:
@@ -56,6 +58,7 @@ def list_resources_endpoint(
         availability_filter=availability_status,
         category_filter=category,
         search=search,
+        include_test_data=include_test_data,
         limit=limit,
         offset=offset,
     )

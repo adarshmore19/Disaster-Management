@@ -20,6 +20,11 @@
 - [`PHASE_C_COMPLETION_REPORT.md`](PHASE_C_COMPLETION_REPORT.md) — Phase C Chandrapur Flood Digital Twin & Playwright audit report
 - [`PHASE_D_IMPLEMENTATION_PLAN.md`](PHASE_D_IMPLEMENTATION_PLAN.md) — Phase D Emergency Operations, RBAC & Coordination blueprint
 - [`PHASE_D_COMPLETION_REPORT.md`](PHASE_D_COMPLETION_REPORT.md) — Phase D Emergency Operations, RBAC, GIS integration & Playwright E2E report
+- [`PHASE_D1_OPERATIONAL_READINESS_AUDIT.md`](PHASE_D1_OPERATIONAL_READINESS_AUDIT.md) — Phase D.1 audit of auth, locking, observability, GIS, and data readiness
+- [`PHASE_D1_SECURITY_REVIEW.md`](PHASE_D1_SECURITY_REVIEW.md) — Phase D.1 password rotation, session fixation, RBAC matrix & XSS/SQLi review
+- [`PHASE_D1_E2E_DRILL_REPORT.md`](PHASE_D1_E2E_DRILL_REPORT.md) — Phase D.1 14-step Chandrapur flood drill & Playwright E2E workflow report
+- [`CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md`](CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md) — 9-category CSV/GeoJSON operational import contract & missing-data register
+- [`PHASE_D1_COMPLETION_REPORT.md`](PHASE_D1_COMPLETION_REPORT.md) — Phase D.1 final status, verification matrix, files & production blockers
 - [`SYSTEM_ARCHITECTURE.md`](SYSTEM_ARCHITECTURE.md) — Hybrid Python + Rust + PostGIS + Next.js system architecture
 - [`DATA_PROVENANCE.md`](DATA_PROVENANCE.md) — Chandrapur PostGIS persisted datasets vs verified external blockers
 - [`RUST_ARCHITECTURE.md`](RUST_ARCHITECTURE.md) — Cargo workspace crates, PyO3 bindings & measured Chandrapur benchmarks
