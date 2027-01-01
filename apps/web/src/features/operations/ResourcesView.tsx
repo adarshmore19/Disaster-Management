@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
+import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
 import { formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
 import {
   assignResource,
@@ -70,27 +71,25 @@ export function ResourcesView() {
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
       className="space-y-5"
     >
-      <section className="rounded-[6px] border border-line bg-surface p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-xl font-semibold text-ink">Response Resource Registry</h2>
-            <p className="text-xs text-ink-muted">
-              Track rescue boats, ambulances, medical/food stock, and teams with row-locked
-              double-assignment prevention.
-            </p>
-          </div>
-          {canManage && (
+      <PageHeading
+        title="Response Resource Registry"
+        eyebrow="Emergency Operations / Equipment & Teams"
+        description="Track rescue boats, ambulances, medical/food stock, and teams with row-locked double-assignment prevention."
+        actions={
+          canManage ? (
             <button
               type="button"
               onClick={() => setShowForm((v) => !v)}
-              className="min-h-[34px] rounded-[4px] border border-accent bg-accent px-3 text-xs font-medium text-accent-fg"
+              className="min-h-[36px] rounded-[4px] border border-accent bg-accent px-3 text-xs font-medium text-accent-fg"
             >
               {showForm ? "Close Form" : "+ Register Resource"}
             </button>
-          )}
-        </div>
+          ) : undefined
+        }
+      />
 
-        <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+      <section className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
+        <div className="flex flex-wrap gap-2">
           <input
             type="search"
             value={search}
@@ -233,12 +232,18 @@ export function ResourcesView() {
 
       <section className="rounded-[6px] border border-line bg-surface p-4">
         {loading ? (
-          <div className="h-36 animate-pulse rounded-[4px] bg-surface-muted" />
+          <div aria-busy="true" aria-label="Loading response resources" className="space-y-2">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+          </div>
         ) : items.length === 0 ? (
-          <p className="py-6 text-center text-xs text-ink-muted">No response resources registered yet.</p>
+          <EmptyState
+            title="No response resources registered"
+            description="Register rescue boats, ambulances, or relief kits above, or stage a district inventory CSV on /imports."
+          />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="data-table w-full text-left text-xs">
               <thead className="border-b border-line font-mono text-[11px] uppercase text-ink-muted">
                 <tr>
                   <th className="py-2 pr-3">Resource</th>

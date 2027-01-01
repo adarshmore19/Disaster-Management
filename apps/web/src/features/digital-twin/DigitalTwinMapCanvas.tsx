@@ -366,7 +366,9 @@ export function DigitalTwinMapCanvas({
       });
 
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      map.addControl(new ScaleControl({ unit: "metric" }), "bottom-right");
+      if (typeof ScaleControl === "function") {
+        map.addControl(new ScaleControl({ unit: "metric" }), "bottom-right");
+      }
 
       map.on("load", () => setMapReady(true));
       map.on("click", "twin-localities-fill", (e: MapLayerMouseEvent) => {
@@ -549,12 +551,20 @@ export function DigitalTwinMapCanvas({
   }, [mapReady, palette, colorMode, visibleLayers, selectedLocalityId]);
 
   const handleFitBounds = useCallback(() => {
-    mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 500 });
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) {
+      mapRef.current?.jumpTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+    } else {
+      mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 500 });
+    }
   }, []);
 
   if (webglUnsupported) {
     return (
-      <div className="flex h-[520px] flex-col items-center justify-center rounded-[6px] border border-line bg-surface-muted p-6 text-center">
+      <div className="flex h-[380px] flex-col items-center justify-center rounded-[6px] border border-line bg-surface-muted p-6 text-center sm:h-[480px] lg:h-[560px]">
         <p className="text-sm font-medium text-ink">
           Interactive WebGL Map Unavailable in Headless Environment
         </p>
@@ -569,7 +579,7 @@ export function DigitalTwinMapCanvas({
   }
 
   return (
-    <div className="relative h-[540px] w-full overflow-hidden rounded-[6px] border border-line bg-surface-muted">
+    <div className="relative h-[380px] w-full overflow-hidden rounded-[6px] border border-line bg-surface-muted sm:h-[480px] lg:h-[560px]">
       <div ref={containerRef} className="h-full w-full" />
 
       <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-2">

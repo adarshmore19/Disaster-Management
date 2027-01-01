@@ -1,6 +1,10 @@
-# Remaining SentinelAI Roadmap (Post Phase D.1)
+# Remaining SentinelAI Roadmap (Post Final Website Baseline)
 
-Phases A (architecture & Rust kernels), B (event-specific ML dataset/training/explainability pipeline), C (Chandrapur Flood Digital Twin), D (Emergency Operations, RBAC, Incident/Shelter/Resource/Assignment/Road Closure Workflows & Immutable Audit Trail), and D.1 (Security/Concurrency Hardening, 9-Category CSV/GeoJSON Import Pipeline, 14-Step Chandrapur Drill & Playwright E2E) software foundations are implemented and verified.
+Phases A (architecture & Rust kernels), B (event-specific ML dataset/training/explainability pipeline), C (Chandrapur Flood Digital Twin), D (Emergency Operations, RBAC, Incident/Shelter/Resource/Assignment/Road Closure Workflows & Immutable Audit Trail), D.1 (Security/Concurrency Hardening, 9-Category CSV/GeoJSON Import Pipeline, 14-Step Chandrapur Drill), and Final Website Completion (`apps/web` design/navigation/accessibility/responsive/Playwright baseline) are implemented and verified.
+
+Primary next engineering streams:
+- **ML Model Training & Validation:** Populate historical Chandrapur hydrometeorological feeds and verified locality-level labels, then run calibrated training via `/api/v1/predictions/*`.
+- **SentinelAI Mobile Application:** Consume existing `/api/v1/*` operational, geospatial, authentication, and alert contracts over HTTPS/RBAC.
 
 Remaining progression depends on **external data acquisition**, **hydrodynamic inputs**, and **deployment hardening**:
 

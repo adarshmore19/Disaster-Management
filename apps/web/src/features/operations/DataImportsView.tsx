@@ -13,6 +13,7 @@ import {
 } from "@/lib/api-client";
 import { MOTION_DURATION, MOTION_EASE_OUT_EXPO } from "@/lib/motion";
 import type { ControlRoomContactItem, OperationalImportBatchItem } from "@/types/api";
+import { EmptyState, PageHeading, Skeleton, StatusBadge } from "@/components/ui/Primitives";
 
 const CATEGORIES = [
   { id: "shelters", label: "Emergency Shelters" },
@@ -39,6 +40,7 @@ export function DataImportsView() {
   const [sourceOrg, setSourceOrg] = useState("Chandrapur DDMA");
   const [inputCrs, setInputCrs] = useState<"EPSG:4326" | "EPSG:32644">("EPSG:4326");
   const [lastVerifiedAt, setLastVerifiedAt] = useState("");
+  const [isTestData, setIsTestData] = useState(false);
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -78,30 +80,20 @@ export function DataImportsView() {
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
       className="space-y-6"
     >
-      <section className="rounded-[6px] border border-line bg-surface p-5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-xl font-semibold text-ink">
-              Chandrapur Operational Data Import & Official Contacts
-            </h2>
-            <p className="text-xs text-ink-muted">
-              Stage validated CSV/GeoJSON records, inspect CRS & coordinate bounds plus duplicate
-              reports, and require explicit officer approval before publishing.
-            </p>
-          </div>
-          <span className="rounded-[2px] border border-warn-border bg-warn-bg px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-warn-fg">
-            Two-Stage Preview Required
-          </span>
+      <PageHeading
+        title="Chandrapur Operational Data Import & Official Contacts"
+        eyebrow="Governance / Staged Datasets"
+        description="Stage validated CSV/GeoJSON records, inspect CRS & coordinate bounds plus duplicate reports, and require explicit officer approval before publishing."
+        actions={<StatusBadge tone="warning">Two-Stage Preview Required</StatusBadge>}
+      />
+      {error && (
+        <div
+          role="alert"
+          className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg"
+        >
+          {error}
         </div>
-        {error && (
-          <div
-            role="alert"
-            className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg"
-          >
-            {error}
-          </div>
-        )}
-      </section>
+      )}
 
       {canManage && (
         <form
@@ -117,6 +109,7 @@ export function DataImportsView() {
                 source_organization: sourceOrg,
                 input_crs: inputCrs,
                 last_verified_at: lastVerifiedAt ? new Date(lastVerifiedAt).toISOString() : undefined,
+                is_test_data: isTestData,
                 content,
               });
               setContent("");
@@ -127,12 +120,12 @@ export function DataImportsView() {
               setSubmitting(false);
             }
           }}
-          className="rounded-[6px] border border-line bg-surface p-5 space-y-3"
+          className="rounded-[6px] border border-line bg-surface p-4 space-y-4 sm:p-5"
         >
           <h3 className="text-sm font-semibold text-ink">
             Stage Dataset Preview (Validates CRS, Coordinates, Required Fields & Duplicates)
           </h3>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             <div>
               <label htmlFor="imp-cat" className="block font-mono text-[10px] text-ink-muted">
                 Dataset Category (9 Supported)
@@ -216,9 +209,35 @@ export function DataImportsView() {
           </div>
 
           <div>
-            <label htmlFor="imp-content" className="block font-mono text-[10px] text-ink-muted">
-              CSV / GeoJSON Payload
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="imp-content" className="block font-mono text-[10px] text-ink-muted">
+                CSV / GeoJSON Payload (Upload File or Paste Text)
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-[4px] border border-line-strong bg-surface-raised px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-surface-hover">
+                <span>Load .csv / .geojson File</span>
+                <input
+                  type="file"
+                  accept=".csv,.geojson,.json,text/csv,application/geo+json,application/json"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const text = await file.text();
+                      setContent(text);
+                      setFilename(file.name);
+                      if (file.name.toLowerCase().endsWith("json")) {
+                        setSourceFormat("geojson");
+                      } else {
+                        setSourceFormat("csv");
+                      }
+                    } catch {
+                      setError("Unable to read selected file.");
+                    }
+                  }}
+                />
+              </label>
+            </div>
             <textarea
               id="imp-content"
               required
@@ -229,13 +248,24 @@ export function DataImportsView() {
               className="mt-1 w-full rounded-[4px] border border-line bg-surface-raised p-2.5 font-mono text-[11px] text-ink"
             />
           </div>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="min-h-[34px] rounded-[4px] border border-accent bg-accent px-4 text-xs font-medium text-accent-fg disabled:opacity-60"
-          >
-            {submitting ? "Validating..." : "Run Validation Preview"}
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
+              <input
+                type="checkbox"
+                checked={isTestData}
+                onChange={(e) => setIsTestData(e.target.checked)}
+                className="h-4 w-4 rounded border-line"
+              />
+              <span>Mark as synthetic test / drill fixture (isolated from live ops metrics)</span>
+            </label>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="min-h-11 rounded-[4px] border border-accent bg-accent px-4 text-[13px] font-medium text-accent-fg transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-9"
+            >
+              {submitting ? "Validating..." : "Run Validation Preview"}
+            </button>
+          </div>
         </form>
       )}
 
@@ -243,17 +273,16 @@ export function DataImportsView() {
       <section className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
         <h3 className="text-sm font-semibold text-ink">Staged & Published Import Batches</h3>
         {loading ? (
-          <div className="h-32 animate-pulse rounded-[4px] bg-surface-muted" />
+          <div aria-busy="true" aria-label="Loading import history" className="space-y-2"><Skeleton className="h-9"/><Skeleton className="h-9"/></div>
         ) : batches.length === 0 ? (
-          <p className="rounded-[4px] border border-dashed border-line p-5 text-center text-xs text-ink-muted">
-            No operational import batches staged yet. Zero records auto-imported.
-          </p>
+          <EmptyState title="No import batches staged" description="No operational records have been uploaded. Nothing is published until validation and explicit approval are complete." />
         ) : (
           <div className="space-y-3">
             {batches.map((b) => (
-              <div
+              <motion.div
                 key={b.id}
-                className="rounded-[4px] border border-line bg-surface-raised p-3 text-xs space-y-2"
+                initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: MOTION_DURATION.fast }}
+                className="rounded-[6px] border border-line bg-surface-raised p-3 text-xs space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -312,7 +341,7 @@ export function DataImportsView() {
                     Approve & Publish {b.valid_rows} Valid Row(s)
                   </button>
                 )}
-              </div>
+              </motion.div>
             ))}
           </div>
         )}

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
+import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
 import { formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
 import {
   createRoadClosure,
@@ -18,6 +19,8 @@ export function RoadClosuresView() {
   const [items, setItems] = useState<RoadClosureItem[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [roadIdentifier, setRoadIdentifier] = useState("");
@@ -52,20 +55,16 @@ export function RoadClosuresView() {
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
       className="space-y-5"
     >
-      <section className="rounded-[6px] border border-line bg-surface p-5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-xl font-semibold text-ink">Verified Road Closures</h2>
-            <p className="text-xs text-ink-muted">
-              Only verified closures count as confirmed disruptions. Absence of a closure record
-              never implies a road is safe or flood-free.
-            </p>
-          </div>
+      <PageHeading
+        title="Road Closures"
+        eyebrow="Emergency Operations / Corridor Status"
+        description="Only verified closures count as confirmed disruptions. Absence of a closure record never implies a road is safe or flood-free."
+        actions={
           <select
             aria-label="Filter road closures by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[34px] rounded-[4px] border border-line bg-surface-raised px-2 text-xs text-ink"
+            className="min-h-[36px] rounded-[4px] border border-line-strong bg-surface-raised px-2.5 text-xs text-ink"
           >
             <option value="">All statuses</option>
             <option value="reported">Reported</option>
@@ -73,19 +72,21 @@ export function RoadClosuresView() {
             <option value="partially_closed">Partially Closed</option>
             <option value="reopened">Reopened</option>
           </select>
+        }
+      />
+
+      {error && (
+        <div role="alert" className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg">
+          {error}
         </div>
-        {error && (
-          <div role="alert" className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg">
-            {error}
-          </div>
-        )}
-      </section>
+      )}
 
       {canReport && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             setError(null);
+            setSubmitting(true);
             try {
               await createRoadClosure({
                 road_identifier: roadIdentifier,
@@ -98,6 +99,8 @@ export function RoadClosuresView() {
               await load();
             } catch (err) {
               setError(err instanceof Error ? err.message : "Failed to report closure.");
+            } finally {
+              setSubmitting(false);
             }
           }}
           className="rounded-[6px] border border-line bg-surface p-4 space-y-3"
@@ -139,9 +142,10 @@ export function RoadClosuresView() {
               />
               <button
                 type="submit"
-                className="shrink-0 rounded-[4px] border border-accent bg-accent px-3 text-xs font-medium text-accent-fg"
+                disabled={submitting}
+                className="shrink-0 rounded-[4px] border border-accent bg-accent px-3 text-xs font-medium text-accent-fg disabled:opacity-60"
               >
-                Report
+                {submitting ? "Saving..." : "Report"}
               </button>
             </div>
           </div>
@@ -150,9 +154,15 @@ export function RoadClosuresView() {
 
       <section className="rounded-[6px] border border-line bg-surface p-4">
         {loading ? (
-          <div className="h-36 animate-pulse rounded-[4px] bg-surface-muted" />
+          <div aria-busy="true" aria-label="Loading road closures" className="space-y-2">
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+          </div>
         ) : items.length === 0 ? (
-          <p className="py-6 text-center text-xs text-ink-muted">No road closures reported.</p>
+          <EmptyState
+            title="No road closures reported"
+            description="Unlogged corridors remain unknown and are never assumed passable during flooding."
+          />
         ) : (
           <div className="space-y-2.5">
             {items.map((rc) => (
@@ -178,32 +188,50 @@ export function RoadClosuresView() {
                   {canVerify && rc.verification_status === "unverified" && (
                     <button
                       type="button"
+                      disabled={busyId === rc.id}
                       onClick={async () => {
-                        await verifyRoadClosure(rc.id, {
-                          status: "verified_closed",
-                          expected_version: rc.version,
-                        });
-                        await load();
+                        setError(null);
+                        setBusyId(rc.id);
+                        try {
+                          await verifyRoadClosure(rc.id, {
+                            status: "verified_closed",
+                            expected_version: rc.version,
+                          });
+                          await load();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Road closure verification failed.");
+                        } finally {
+                          setBusyId(null);
+                        }
                       }}
-                      className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg"
+                      className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg disabled:opacity-60"
                     >
-                      Verify Closed
+                      {busyId === rc.id ? "Updating..." : "Verify Closed"}
                     </button>
                   )}
                   {canVerify &&
                     ["verified_closed", "partially_closed"].includes(rc.status) && (
                       <button
                         type="button"
+                        disabled={busyId === rc.id}
                         onClick={async () => {
-                          await reopenRoadClosure(rc.id, {
-                            note: "Reopened after field inspection",
-                            expected_version: rc.version,
-                          });
-                          await load();
+                          setError(null);
+                          setBusyId(rc.id);
+                          try {
+                            await reopenRoadClosure(rc.id, {
+                              note: "Reopened after field inspection",
+                              expected_version: rc.version,
+                            });
+                            await load();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Road closure reopen failed.");
+                          } finally {
+                            setBusyId(null);
+                          }
                         }}
-                        className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg"
+                        className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg disabled:opacity-60"
                       >
-                        Mark Reopened
+                        {busyId === rc.id ? "Updating..." : "Mark Reopened"}
                       </button>
                     )}
                 </div>

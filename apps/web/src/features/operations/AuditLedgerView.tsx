@@ -6,6 +6,7 @@ import { formatUtcTimestamp } from "@/features/operations/ops-ui";
 import { fetchAuditEvents } from "@/lib/api-client";
 import { MOTION_DURATION, MOTION_EASE_OUT_EXPO } from "@/lib/motion";
 import type { AuditEventItem } from "@/types/api";
+import { PageHeading, EmptyState, Skeleton } from "@/components/ui/Primitives";
 
 export function AuditLedgerView() {
   const [items, setItems] = useState<AuditEventItem[]>([]);
@@ -44,27 +45,26 @@ export function AuditLedgerView() {
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
       className="space-y-5"
     >
-      <section className="rounded-[6px] border border-line bg-surface p-5 space-y-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold text-ink">Immutable Operational Audit Ledger</h2>
-          <p className="text-xs text-ink-muted">
-            Append-only PostgreSQL log enforcing BEFORE UPDATE OR DELETE DB triggers. Captures
-            auth, verification, dispatch, shelter, resource, and closure changes.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+      <PageHeading
+        title="Immutable Operational Audit Ledger"
+        eyebrow="Governance / Append-Only Read Ledger"
+        description="Append-only PostgreSQL audit log enforcing BEFORE UPDATE OR DELETE DB triggers. Captures auth, verification, dispatch, shelter, resource, and closure changes."
+      />
+      <section className="panel space-y-4 p-4 sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
+            aria-label="Search audit actions"
             type="search"
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
             placeholder="Filter by action (e.g. incident.verified)..."
-            className="min-h-[34px] flex-1 rounded-[4px] border border-line bg-surface-raised px-2.5 text-xs text-ink"
+            className="min-h-11 min-w-0 flex-1 rounded-[4px] border border-line-strong bg-surface-raised px-3 text-[13px] text-ink sm:min-h-9"
           />
           <select
             aria-label="Filter audit events by entity"
             value={entityFilter}
             onChange={(e) => setEntityFilter(e.target.value)}
-            className="min-h-[34px] rounded-[4px] border border-line bg-surface-raised px-2 text-xs text-ink"
+            className="min-h-11 rounded-[4px] border border-line-strong bg-surface-raised px-3 text-[13px] text-ink sm:min-h-9"
           >
             <option value="">All entities</option>
             <option value="incident">Incident</option>
@@ -83,18 +83,18 @@ export function AuditLedgerView() {
         )}
       </section>
 
-      <section className="rounded-[6px] border border-line bg-surface p-4">
-        <p className="mb-3 font-mono text-[11px] text-ink-muted tabular-nums">
+      <section className="panel min-w-0 p-3 sm:p-4">
+        <p className="mb-3 font-mono text-[12px] text-ink-muted tabular-nums">
           Total audit entries: {total}
         </p>
         {loading ? (
-          <div className="h-40 animate-pulse rounded-[4px] bg-surface-muted" />
+          <div aria-label="Loading audit events" className="space-y-2" aria-busy="true"><Skeleton className="h-8"/><Skeleton className="h-8"/><Skeleton className="h-8"/></div>
         ) : items.length === 0 ? (
-          <p className="py-6 text-center text-xs text-ink-muted">No audit events recorded.</p>
+          <EmptyState title="No audit events found" description="There are no recorded events for the selected filters." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-line font-mono text-[11px] uppercase text-ink-muted">
+            <table className="data-table min-w-[900px] text-left">
+              <thead>
                 <tr>
                   <th className="py-2 pr-3">Timestamp</th>
                   <th className="py-2 pr-3">Actor</th>
@@ -104,24 +104,24 @@ export function AuditLedgerView() {
                   <th className="py-2">Request ID</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {items.map((ev) => (
                   <tr key={ev.id}>
-                    <td className="py-2 pr-3 font-mono text-[11px] text-ink-muted">
+                    <td className="whitespace-nowrap font-mono text-[12px] tabular-nums text-ink-muted">
                       {formatUtcTimestamp(ev.created_at)}
                     </td>
-                    <td className="py-2 pr-3 font-mono text-[11px] text-ink">
+                    <td className="font-mono text-[12px] text-ink">
                       {ev.actor_id} <span className="text-ink-muted">({ev.actor_role})</span>
                     </td>
-                    <td className="py-2 pr-3 font-mono font-semibold text-ink">{ev.action}</td>
-                    <td className="py-2 pr-3 font-mono text-[11px] text-ink-muted">
+                    <td className="font-mono text-[12px] font-semibold text-ink">{ev.action}</td>
+                    <td className="font-mono text-[12px] text-ink-muted">
                       {ev.entity_type}
                     </td>
-                    <td className="py-2 pr-3 text-ink-muted">
+                    <td className="max-w-[28rem] break-words text-ink-muted">
                       {ev.reason ? `${ev.reason} ` : ""}
                       {ev.new_state ? JSON.stringify(ev.new_state) : ""}
                     </td>
-                    <td className="py-2 font-mono text-[10px] text-ink-muted">
+                    <td className="font-mono text-[12px] text-ink-muted">
                       {ev.request_id ? ev.request_id.slice(0, 8) : "—"}
                     </td>
                   </tr>

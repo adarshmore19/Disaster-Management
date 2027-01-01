@@ -122,7 +122,7 @@ export function LayerControlDeck({
       {controls.map(({ key, label, swatch }) => (
         <label
           key={key}
-          className="inline-flex min-h-[36px] cursor-pointer select-none items-center gap-2 rounded-[3px] px-1 transition-colors hover:bg-surface-hover"
+          className="inline-flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-[3px] px-2 transition-colors hover:bg-surface-hover lg:min-h-9"
         >
           <input
             type="checkbox"

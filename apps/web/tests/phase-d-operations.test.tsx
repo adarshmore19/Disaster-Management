@@ -1,10 +1,13 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConsoleShell } from "@/components/ConsoleShell";
 import { OpsSessionProvider } from "@/components/OpsSessionProvider";
 import { DataImportsView } from "@/features/operations/DataImportsView";
 import { IncidentsWorkspaceView } from "@/features/operations/IncidentsWorkspaceView";
 import { OperationsOverviewView } from "@/features/operations/OperationsOverviewView";
+import { RoadClosuresView } from "@/features/operations/RoadClosuresView";
+import { OperatorAuthPanel } from "@/features/operations/ops-ui";
 
 function mockAuthActor(role: string, permissions: string[], authenticated = true) {
   return {
@@ -370,5 +373,139 @@ describe("Phase D Emergency Operations UI & RBAC", () => {
       );
       expect(call).toBeDefined();
     });
+  });
+
+  it("renders all 12 domain navigation links in ConsoleShell and supports sidebar collapse", () => {
+    render(
+      <ConsoleShell>
+        <div>Workspace Content</div>
+      </ConsoleShell>
+    );
+    for (const label of [
+      "Overview",
+      "GIS Map",
+      "Digital Twin",
+      "Predictions",
+      "Command Center",
+      "Incidents",
+      "Shelters",
+      "Resources",
+      "Assignments",
+      "Road Closures",
+      "Data Imports",
+      "Audit Logs",
+    ]) {
+      expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeInTheDocument();
+  });
+
+  it("surfaces error alerts instead of silently swallowing RoadClosuresView verification failures", async () => {
+    vi.spyOn(global, "fetch").mockImplementation((input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/session") || url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(mockAuthActor("ddma_officer", ["closures:report", "closures:verify"])), {
+            status: 200,
+          })
+        );
+      }
+      if (url.includes("/api/v1/road-closures") && (!init || !init.method || init.method === "GET")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "rc-1",
+                  road_identifier: "SH-264 Bridge",
+                  reason: "Waterlogging test",
+                  status: "reported",
+                  verification_status: "unverified",
+                  locality_id: null,
+                  locality_name: null,
+                  geometry: null,
+                  evidence_references: [],
+                  start_time: "2026-12-30T08:00:00+00:00",
+                  expected_review_at: null,
+                  reopened_at: null,
+                  reported_by: "ddma_officer",
+                  verified_by: null,
+                  version: 1,
+                  created_at: "2026-12-30T08:00:00+00:00",
+                  updated_at: "2026-12-30T08:00:00+00:00",
+                },
+              ],
+              pagination: { total: 1, limit: 100, offset: 0 },
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/verify") && init?.method === "POST") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ error: { code: "http_409", message: "Stale road closure version" } }),
+            { status: 409 }
+          )
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    render(
+      <OpsSessionProvider>
+        <RoadClosuresView />
+      </OpsSessionProvider>
+    );
+
+    const verifyBtn = await screen.findByRole("button", { name: "Verify Closed" });
+    fireEvent.click(verifyBtn);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Stale road closure version");
+    });
+  });
+
+  it("allows cookie-session users to rotate passwords via OperatorAuthPanel", async () => {
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation((input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/session") || url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              ...mockAuthActor("ddma_officer", ["operations:view"]),
+              auth_method: "cookie_session",
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/api/v1/auth/change-password") && init?.method === "POST") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ status: "ok", revoked_other_sessions: "1" }), { status: 200 })
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    render(
+      <OpsSessionProvider>
+        <OperatorAuthPanel />
+      </OpsSessionProvider>
+    );
+
+    const rotateBtn = await screen.findByRole("button", { name: "Rotate Password" });
+    fireEvent.click(rotateBtn);
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "CurrentPass!2026" } });
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "NewStrongPass!2026" } });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "NewStrongPass!2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Password" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(/revoked: 1/i);
+    });
+    expect(
+      fetchSpy.mock.calls.some(([u]) => String(u).includes("/api/v1/auth/change-password"))
+    ).toBe(true);
   });
 });

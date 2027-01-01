@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
+import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
 import {
   formatUtcTimestamp,
   severityBadgeClass,
@@ -35,6 +36,8 @@ export function AssignmentsView() {
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [staff, setStaff] = useState<ResponderRosterItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState("");
@@ -82,20 +85,17 @@ export function AssignmentsView() {
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
       className="space-y-5"
     >
-      <section className="rounded-[6px] border border-line bg-surface p-5 space-y-2">
-        <h2 className="font-display text-xl font-semibold text-ink">
-          Officer-Approved Dispatch & Assignment Coordination
-        </h2>
-        <p className="text-xs text-ink-muted">
-          Human-in-the-loop rule: assignments require verified incidents and explicit officer
-          approval; ML scores never auto-dispatch teams or equipment.
-        </p>
-        {error && (
-          <div role="alert" className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg">
-            {error}
-          </div>
-        )}
-      </section>
+      <PageHeading
+        title="Assignments & Coordination"
+        eyebrow="Emergency Operations / Dispatch"
+        description="Human-in-the-loop rule: assignments require verified incidents and explicit officer approval; ML scores never auto-dispatch teams or equipment."
+      />
+
+      {error && (
+        <div role="alert" className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg">
+          {error}
+        </div>
+      )}
 
       {canCreate && (
         <form
@@ -103,6 +103,7 @@ export function AssignmentsView() {
             e.preventDefault();
             if (!incidentId) return;
             setError(null);
+            setSubmitting(true);
             try {
               await createAssignment({
                 incident_id: incidentId,
@@ -116,6 +117,8 @@ export function AssignmentsView() {
               await load();
             } catch (err) {
               setError(err instanceof Error ? err.message : "Assignment creation failed.");
+            } finally {
+              setSubmitting(false);
             }
           }}
           className="rounded-[6px] border border-line bg-surface p-5 space-y-3"
@@ -206,10 +209,10 @@ export function AssignmentsView() {
             />
             <button
               type="submit"
-              disabled={!incidentId}
+              disabled={!incidentId || submitting}
               className="min-h-[34px] rounded-[4px] border border-accent bg-accent px-4 text-xs font-medium text-accent-fg disabled:opacity-50"
             >
-              Approve & Assign
+              {submitting ? "Dispatching..." : "Approve & Assign"}
             </button>
           </div>
         </form>
@@ -217,11 +220,15 @@ export function AssignmentsView() {
 
       <section className="space-y-3">
         {loading ? (
-          <div className="h-36 animate-pulse rounded-[6px] border border-line bg-surface" />
-        ) : assignments.length === 0 ? (
-          <div className="rounded-[6px] border border-dashed border-line bg-surface p-6 text-center text-xs text-ink-muted">
-            No responder assignments created yet.
+          <div aria-busy="true" aria-label="Loading assignments" className="space-y-2 rounded-[6px] border border-line bg-surface p-4">
+            <Skeleton className="h-14" />
+            <Skeleton className="h-14" />
           </div>
+        ) : assignments.length === 0 ? (
+          <EmptyState
+            title="No responder assignments created"
+            description="Verify an incident and explicitly assign eligible personnel and equipment from the panel above."
+          />
         ) : (
           assignments.map((a) => (
             <div
@@ -259,21 +266,31 @@ export function AssignmentsView() {
                   <>
                     <button
                       type="button"
+                      disabled={busyId === a.id}
                       onClick={async () => {
-                        await acceptAssignment(a.id, { expected_version: a.version });
-                        await load();
+                        setError(null);
+                        setBusyId(a.id);
+                        try {
+                          await acceptAssignment(a.id, { expected_version: a.version });
+                          await load();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Failed to accept assignment.");
+                        } finally {
+                          setBusyId(null);
+                        }
                       }}
-                      className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg"
+                      className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg disabled:opacity-60"
                     >
-                      Accept
+                      {busyId === a.id ? "Updating..." : "Accept"}
                     </button>
                     <button
                       type="button"
+                      disabled={busyId === a.id}
                       onClick={() => {
                         setDeclineTargetId(a.id);
                         setDeclineReason("");
                       }}
-                      className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg"
+                      className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg disabled:opacity-60"
                     >
                       Decline
                     </button>
@@ -284,13 +301,21 @@ export function AssignmentsView() {
                     onSubmit={async (e) => {
                       e.preventDefault();
                       if (declineReason.trim().length < 3) return;
-                      await declineAssignment(a.id, {
-                        reason: declineReason.trim(),
-                        expected_version: a.version,
-                      });
-                      setDeclineTargetId(null);
-                      setDeclineReason("");
-                      await load();
+                      setError(null);
+                      setBusyId(a.id);
+                      try {
+                        await declineAssignment(a.id, {
+                          reason: declineReason.trim(),
+                          expected_version: a.version,
+                        });
+                        setDeclineTargetId(null);
+                        setDeclineReason("");
+                        await load();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Failed to decline assignment.");
+                      } finally {
+                        setBusyId(null);
+                      }
                     }}
                     className="flex flex-wrap items-center gap-1.5"
                   >
@@ -306,7 +331,8 @@ export function AssignmentsView() {
                     />
                     <button
                       type="submit"
-                      className="rounded-[3px] border border-danger-border bg-danger-bg px-2 py-1 text-[11px] font-medium text-danger-fg"
+                      disabled={busyId === a.id}
+                      className="rounded-[3px] border border-danger-border bg-danger-bg px-2 py-1 text-[11px] font-medium text-danger-fg disabled:opacity-60"
                     >
                       Confirm Decline
                     </button>
@@ -322,34 +348,52 @@ export function AssignmentsView() {
                 {canUpdateProgress && ["accepted", "en_route", "on_scene"].includes(a.status) && (
                   <button
                     type="button"
+                    disabled={busyId === a.id}
                     onClick={async () => {
-                      const nextMap: Record<string, string> = {
-                        accepted: "en_route",
-                        en_route: "on_scene",
-                        on_scene: "in_progress",
-                      };
-                      await progressAssignment(a.id, {
-                        to_status: nextMap[a.status] ?? "in_progress",
-                        expected_version: a.version,
-                      });
-                      await load();
+                      setError(null);
+                      setBusyId(a.id);
+                      try {
+                        const nextMap: Record<string, string> = {
+                          accepted: "en_route",
+                          en_route: "on_scene",
+                          on_scene: "in_progress",
+                        };
+                        await progressAssignment(a.id, {
+                          to_status: nextMap[a.status] ?? "in_progress",
+                          expected_version: a.version,
+                        });
+                        await load();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Failed to advance assignment step.");
+                      } finally {
+                        setBusyId(null);
+                      }
                     }}
-                    className="rounded-[3px] border border-info-border bg-info-bg px-2.5 py-1 font-medium text-info-fg"
+                    className="rounded-[3px] border border-info-border bg-info-bg px-2.5 py-1 font-medium text-info-fg disabled:opacity-60"
                   >
-                    Advance Step
+                    {busyId === a.id ? "Updating..." : "Advance Step"}
                   </button>
                 )}
                 {canUpdateProgress &&
                   ["accepted", "en_route", "on_scene", "in_progress"].includes(a.status) && (
                     <button
                       type="button"
+                      disabled={busyId === a.id}
                       onClick={async () => {
-                        await completeAssignment(a.id, { expected_version: a.version });
-                        await load();
+                        setError(null);
+                        setBusyId(a.id);
+                        try {
+                          await completeAssignment(a.id, { expected_version: a.version });
+                          await load();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Failed to complete assignment.");
+                        } finally {
+                          setBusyId(null);
+                        }
                       }}
-                      className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg"
+                      className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg disabled:opacity-60"
                     >
-                      Mark Completed (Release Resources)
+                      {busyId === a.id ? "Completing..." : "Mark Completed (Release Resources)"}
                     </button>
                   )}
                 {canCreate &&
@@ -358,17 +402,26 @@ export function AssignmentsView() {
                     <span className="inline-flex items-center gap-1.5">
                       <button
                         type="button"
+                        disabled={busyId === a.id}
                         onClick={async () => {
-                          await cancelAssignment(a.id, {
-                            reason: "Cancelled by officer",
-                            expected_version: a.version,
-                          });
-                          setCancelTargetId(null);
-                          await load();
+                          setError(null);
+                          setBusyId(a.id);
+                          try {
+                            await cancelAssignment(a.id, {
+                              reason: "Cancelled by officer",
+                              expected_version: a.version,
+                            });
+                            setCancelTargetId(null);
+                            await load();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Failed to cancel assignment.");
+                          } finally {
+                            setBusyId(null);
+                          }
                         }}
-                        className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg"
+                        className="rounded-[3px] border border-danger-border bg-danger-bg px-2.5 py-1 font-medium text-danger-fg disabled:opacity-60"
                       >
-                        Confirm Cancel & Release
+                        {busyId === a.id ? "Cancelling..." : "Confirm Cancel & Release"}
                       </button>
                       <button
                         type="button"
@@ -381,8 +434,9 @@ export function AssignmentsView() {
                   ) : (
                     <button
                       type="button"
+                      disabled={busyId === a.id}
                       onClick={() => setCancelTargetId(a.id)}
-                      className="rounded-[3px] border border-line-strong bg-surface-raised px-2.5 py-1 text-ink"
+                      className="rounded-[3px] border border-line-strong bg-surface-raised px-2.5 py-1 text-ink disabled:opacity-60"
                     >
                       Cancel
                     </button>

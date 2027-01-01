@@ -268,7 +268,12 @@ pnpm --filter flood-action-console-web lint
 pnpm --filter flood-action-console-web typecheck
 pnpm --filter flood-action-console-web test
 pnpm --filter flood-action-console-web build
+pnpm --filter flood-action-console-web test:e2e   # Chromium QA suite against built web + API
 ```
+
+Note on browser QA environment variables:
+- `PLAYWRIGHT_BASE_URL` (default `http://127.0.0.1:3010`) and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` (falls back to `~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome`) configure target URL and cached Chromium without reinstalling browser binaries.
+- `PLAYWRIGHT_SCREENSHOT_DIR` saves Dark & Light screenshots across viewports (`1440×900`, `1280×800`, `768×1024`, `390×844`) outside the Git repository.
 
 End-to-end process smoke check (starts Uvicorn + Next.js production server briefly):
 
@@ -280,7 +285,7 @@ uv run --directory apps/api python ../../scripts/smoke_check.py
 
 - [`design.md`](design.md): authoritative SentinelAI visual & interaction design system (`Geist` + `Geist Mono`, Control-Room Dark + Daylight Light, GIS conventions, phase-gated IA).
 - [`docs/SYSTEM_ARCHITECTURE.md`](docs/SYSTEM_ARCHITECTURE.md), [`docs/RUST_ARCHITECTURE.md`](docs/RUST_ARCHITECTURE.md), and [`docs/RUST_INTEGRATION_DECISIONS.md`](docs/RUST_INTEGRATION_DECISIONS.md): hybrid Python + Rust PyO3 + PostGIS + Next.js architecture & benchmarks.
-- [`docs/PHASE_A_COMPLETION_REPORT.md`](docs/PHASE_A_COMPLETION_REPORT.md), [`docs/PHASE_B_COMPLETION_REPORT.md`](docs/PHASE_B_COMPLETION_REPORT.md), [`docs/PHASE_C_COMPLETION_REPORT.md`](docs/PHASE_C_COMPLETION_REPORT.md), [`docs/PHASE_D_COMPLETION_REPORT.md`](docs/PHASE_D_COMPLETION_REPORT.md), and [`docs/PHASE_D1_COMPLETION_REPORT.md`](docs/PHASE_D1_COMPLETION_REPORT.md): phase completion & D.1 operational readiness reports.
+- [`docs/PHASE_A_COMPLETION_REPORT.md`](docs/PHASE_A_COMPLETION_REPORT.md), [`docs/PHASE_B_COMPLETION_REPORT.md`](docs/PHASE_B_COMPLETION_REPORT.md), [`docs/PHASE_C_COMPLETION_REPORT.md`](docs/PHASE_C_COMPLETION_REPORT.md), [`docs/PHASE_D_COMPLETION_REPORT.md`](docs/PHASE_D_COMPLETION_REPORT.md), [`docs/PHASE_D1_COMPLETION_REPORT.md`](docs/PHASE_D1_COMPLETION_REPORT.md), and [`docs/PHASE_E_WEBSITE_COMPLETION_REPORT.md`](docs/PHASE_E_WEBSITE_COMPLETION_REPORT.md): phase completion, D.1 readiness & final website completion reports.
 - [`docs/PHASE_D1_OPERATIONAL_READINESS_AUDIT.md`](docs/PHASE_D1_OPERATIONAL_READINESS_AUDIT.md), [`docs/PHASE_D1_SECURITY_REVIEW.md`](docs/PHASE_D1_SECURITY_REVIEW.md), [`docs/PHASE_D1_E2E_DRILL_REPORT.md`](docs/PHASE_D1_E2E_DRILL_REPORT.md), and [`docs/CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md`](docs/CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md): D.1 audit, security matrix, 14-step/Playwright drill, and 9-category import specification.
 - [`docs/DATA_PROVENANCE.md`](docs/DATA_PROVENANCE.md) and [`docs/REMAINING_PROJECT_ROADMAP.md`](docs/REMAINING_PROJECT_ROADMAP.md): persisted Chandrapur datasets vs verified external blockers and next milestones.
 - [`docs/AGENT.md`](docs/AGENT.md), [`docs/COSTCUT.md`](docs/COSTCUT.md), [`docs/INFO.md`](docs/INFO.md), [`docs/INDEX.md`](docs/INDEX.md): engineering rules, decision history, and full doc index.

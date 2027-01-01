@@ -1,12 +1,25 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { motion } from "motion/react";
 import { ActivityIcon, DatabaseIcon, RefreshIcon } from "@/components/Icons";
-import { ApiClientError, fetchSystemHealth, fetchSystemReadiness } from "@/lib/api-client";
+import {
+  ApiClientError,
+  fetchHydrometeorologyAvailability,
+  fetchPredictionReadiness,
+  fetchSystemHealth,
+  fetchSystemReadiness,
+} from "@/lib/api-client";
 import { clientEnv } from "@/lib/env";
 import { MOTION_DURATION, MOTION_EASE_OUT_EXPO } from "@/lib/motion";
-import type { DependencyCheck, HealthResponse, ReadinessResponse } from "@/types/api";
+import type {
+  DependencyCheck,
+  HealthResponse,
+  HydrometeorologyAvailabilityResponse,
+  ReadinessResponse,
+  TrainingReadinessResponse,
+} from "@/types/api";
 
 interface StatusState {
   loading: boolean;
@@ -15,6 +28,8 @@ interface StatusState {
   readiness: ReadinessResponse | null;
   readinessHttpStatus: number | null;
   readinessError: string | null;
+  availability: HydrometeorologyAvailabilityResponse | null;
+  mlReadiness: TrainingReadinessResponse | null;
   lastCheckedUtc: string | null;
 }
 
@@ -43,15 +58,19 @@ export function SystemStatusPanel() {
     readiness: null,
     readinessHttpStatus: null,
     readinessError: null,
+    availability: null,
+    mlReadiness: null,
     lastCheckedUtc: null,
   });
 
   const refreshStatus = useCallback(async (signal?: AbortSignal) => {
     setState((prev) => ({ ...prev, loading: true }));
 
-    const [healthResult, readinessResult] = await Promise.allSettled([
+    const [healthResult, readinessResult, availResult, mlResult] = await Promise.allSettled([
       fetchSystemHealth(undefined, signal),
       fetchSystemReadiness(undefined, signal),
+      fetchHydrometeorologyAvailability(undefined, signal),
+      fetchPredictionReadiness(undefined, signal),
     ]);
 
     if (signal?.aborted) {
@@ -83,6 +102,8 @@ export function SystemStatusPanel() {
       readiness: nextReadiness,
       readinessHttpStatus: nextReadinessStatus,
       readinessError: nextReadinessError,
+      availability: availResult.status === "fulfilled" ? availResult.value : null,
+      mlReadiness: mlResult.status === "fulfilled" ? mlResult.value : null,
       lastCheckedUtc: new Date().toISOString(),
     });
   }, []);
@@ -228,6 +249,73 @@ export function SystemStatusPanel() {
                 : state.readinessError ?? "Database readiness could not be verified."}
             </p>
           )}
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-xs sm:grid-cols-3 lg:grid-cols-5">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+            Stations (With Data)
+          </p>
+          <p className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+            {state.availability
+              ? `${state.availability.hydrological.stations_with_observations} / ${state.availability.hydrological.total_stations}`
+              : state.loading
+                ? "..."
+                : "Unavailable"}
+          </p>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+            Rainfall Rows (Localities)
+          </p>
+          <p className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+            {state.availability
+              ? `${state.availability.rainfall.total_observations} (${state.availability.rainfall.localities_with_data})`
+              : state.loading
+                ? "..."
+                : "Unavailable"}
+          </p>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+            Flood Events / SAR
+          </p>
+          <p className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+            {state.availability
+              ? `${state.availability.flood_events.total_events} / ${state.availability.satellite.scenes_available}`
+              : state.loading
+                ? "..."
+                : "Unavailable"}
+          </p>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+            ML Pipeline Readiness
+          </p>
+          <p className="mt-0.5 font-mono text-[11px] font-semibold text-ink">
+            {state.mlReadiness
+              ? state.mlReadiness.can_train_supervised_model
+                ? "Ready for Training"
+                : "Blocked (0 Labels)"
+              : state.loading
+                ? "..."
+                : "Unavailable"}
+          </p>
+        </div>
+        <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3 lg:col-span-1 lg:justify-end">
+          <Link
+            href="/digital-twin"
+            className="rounded-[3px] border border-line bg-surface-raised px-2 py-1 font-mono text-[11px] text-ink hover:border-line-strong"
+          >
+            Digital Twin →
+          </Link>
+          <Link
+            href="/predictions"
+            className="rounded-[3px] border border-line bg-surface-raised px-2 py-1 font-mono text-[11px] text-ink hover:border-line-strong"
+          >
+            Predictions →
+          </Link>
         </div>
       </div>
     </motion.section>

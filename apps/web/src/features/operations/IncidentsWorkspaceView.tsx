@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
+import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
 import {
   formatUtcTimestamp,
   severityBadgeClass,
@@ -31,6 +32,7 @@ export function IncidentsWorkspaceView() {
   const [lon, setLon] = useState("79.35");
   const [lat, setLat] = useState("19.85");
   const [submitting, setSubmitting] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<IncidentItem | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
@@ -82,17 +84,23 @@ export function IncidentsWorkspaceView() {
   };
 
   const handleVerify = async (inc: IncidentItem) => {
+    setError(null);
+    setBusyId(inc.id);
     try {
       await verifyIncident(inc.id, { note: "Verified in incident queue", expected_version: inc.version });
       await loadIncidents();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed.");
+    } finally {
+      setBusyId(null);
     }
   };
 
   const submitReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectTarget || rejectReason.trim().length < 3) return;
+    setError(null);
+    setBusyId(rejectTarget.id);
     try {
       await rejectIncident(rejectTarget.id, {
         reason: rejectReason.trim(),
@@ -103,6 +111,8 @@ export function IncidentsWorkspaceView() {
       await loadIncidents();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Rejection failed.");
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -116,16 +126,12 @@ export function IncidentsWorkspaceView() {
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
       className="space-y-5"
     >
-      <section className="rounded-[6px] border border-line bg-surface p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-xl font-semibold text-ink">Incident Command Queue</h2>
-            <p className="text-xs text-ink-muted">
-              Track reported, verified, active, and resolved emergencies. All verifications require
-              human officer sign-off.
-            </p>
-          </div>
-          {canCreate && (
+      <PageHeading
+        title="Incident Command Queue"
+        eyebrow="Emergency Operations / Reports & Triage"
+        description="Track reported, verified, active, and resolved emergencies. All verifications require human officer sign-off."
+        actions={
+          canCreate ? (
             <button
               type="button"
               onClick={() => setShowForm((v) => !v)}
@@ -133,10 +139,12 @@ export function IncidentsWorkspaceView() {
             >
               {showForm ? "Close Form" : "+ Report Incident"}
             </button>
-          )}
-        </div>
+          ) : undefined
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+      <section className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="search"
             value={search}
@@ -291,14 +299,19 @@ export function IncidentsWorkspaceView() {
           Showing {items.length} of {total} incident records
         </p>
         {loading ? (
-          <div className="h-40 animate-pulse rounded-[4px] bg-surface-muted" />
-        ) : items.length === 0 ? (
-          <div className="rounded-[4px] border border-dashed border-line p-6 text-center text-xs text-ink-muted">
-            No incidents match your current filter.
+          <div aria-busy="true" aria-label="Loading incident queue" className="space-y-2">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
           </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No incidents recorded"
+            description="No incidents match your current filter. SentinelAI never invents or simulates unverified incidents."
+          />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="data-table w-full text-left text-xs">
               <thead className="border-b border-line font-mono text-[11px] uppercase text-ink-muted">
                 <tr>
                   <th className="py-2 pr-3">Incident</th>
@@ -347,18 +360,20 @@ export function IncidentsWorkspaceView() {
                         <>
                           <button
                             type="button"
+                            disabled={busyId === inc.id}
                             onClick={() => void handleVerify(inc)}
-                            className="rounded-[3px] border border-ok-border bg-ok-bg px-2 py-1 text-[11px] font-medium text-ok-fg"
+                            className="rounded-[3px] border border-ok-border bg-ok-bg px-2 py-1 text-[11px] font-medium text-ok-fg disabled:opacity-60"
                           >
-                            Verify
+                            {busyId === inc.id ? "Verifying..." : "Verify"}
                           </button>
                           <button
                             type="button"
+                            disabled={busyId === inc.id}
                             onClick={() => {
                               setRejectTarget(inc);
                               setRejectReason("");
                             }}
-                            className="rounded-[3px] border border-danger-border bg-danger-bg px-2 py-1 text-[11px] font-medium text-danger-fg"
+                            className="rounded-[3px] border border-danger-border bg-danger-bg px-2 py-1 text-[11px] font-medium text-danger-fg disabled:opacity-60"
                           >
                             Reject
                           </button>

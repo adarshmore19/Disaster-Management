@@ -25,6 +25,7 @@
 - [`PHASE_D1_E2E_DRILL_REPORT.md`](PHASE_D1_E2E_DRILL_REPORT.md) — Phase D.1 14-step Chandrapur flood drill & Playwright E2E workflow report
 - [`CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md`](CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md) — 9-category CSV/GeoJSON operational import contract & missing-data register
 - [`PHASE_D1_COMPLETION_REPORT.md`](PHASE_D1_COMPLETION_REPORT.md) — Phase D.1 final status, verification matrix, files & production blockers
+- [`PHASE_E_WEBSITE_COMPLETION_REPORT.md`](PHASE_E_WEBSITE_COMPLETION_REPORT.md) — Final website release completion, UI consistency pass, browser QA, and ML/mobile handoff baseline
 - [`SYSTEM_ARCHITECTURE.md`](SYSTEM_ARCHITECTURE.md) — Hybrid Python + Rust + PostGIS + Next.js system architecture
 - [`DATA_PROVENANCE.md`](DATA_PROVENANCE.md) — Chandrapur PostGIS persisted datasets vs verified external blockers
 - [`RUST_ARCHITECTURE.md`](RUST_ARCHITECTURE.md) — Cargo workspace crates, PyO3 bindings & measured Chandrapur benchmarks

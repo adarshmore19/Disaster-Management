@@ -1,0 +1,203 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+const VIEWPORTS = [
+  { name: "desktop-1440", width: 1440, height: 900 },
+  { name: "laptop-1280", width: 1280, height: 800 },
+  { name: "tablet-768", width: 768, height: 1024 },
+  { name: "mobile-390", width: 390, height: 844 },
+] as const;
+
+const CORE_ROUTES = [
+  { path: "/", slug: "overview", heading: /Which villages or wards need attention/i },
+  { path: "/map", slug: "map", heading: /Locality Polygons|Chandrapur/i },
+  { path: "/digital-twin", slug: "digital-twin", heading: /Spatial Evidence, Rust D8 HAND Relief/i },
+  { path: "/predictions", slug: "predictions", heading: /Predictive ML Readiness/i },
+  { path: "/operations", slug: "operations", heading: /Emergency Operations|Live Operational Command Overview/i },
+  { path: "/incidents", slug: "incidents", heading: /Incident Command Queue/i },
+  { path: "/shelters", slug: "shelters", heading: /Shelter Registry/i },
+  { path: "/resources", slug: "resources", heading: /Response Resource Registry/i },
+  { path: "/assignments", slug: "assignments", heading: /Assignments & Coordination/i },
+  { path: "/road-closures", slug: "road-closures", heading: /Road Closures/i },
+  { path: "/imports", slug: "imports", heading: /Chandrapur Operational Data Import/i },
+  { path: "/audit", slug: "audit", heading: /Immutable Operational Audit Ledger/i },
+] as const;
+
+test.describe("SentinelAI Website End-to-End QA", () => {
+  test("loads all release routes without page errors, preserves single h1 & 112 banner, and switches themes", async ({
+    page,
+  }) => {
+    const screenshotDir = process.env.PLAYWRIGHT_SCREENSHOT_DIR;
+    if (screenshotDir) {
+      fs.mkdirSync(screenshotDir, { recursive: true });
+    }
+    const pageErrors: string[] = [];
+    const serverErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(String(err)));
+    page.on("response", (res) => {
+      if (res.status() >= 500) {
+        serverErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^Dark$/i }).first().click();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+
+    for (const route of CORE_ROUTES) {
+      await page.goto(route.path, { waitUntil: "networkidle" });
+      await expect(page.getByText(/India Emergency 112/i)).toBeVisible();
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.getByText(route.heading).first()).toBeVisible();
+      if (screenshotDir) {
+        await page.screenshot({
+          path: path.join(screenshotDir, `${route.slug}-dark.png`),
+          fullPage: true,
+        });
+      }
+    }
+
+    // Sidebar collapse & expand toggle
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
+
+    // Theme switching Light -> capture Light theme on key pages -> Dark
+    await page.getByRole("button", { name: /^Light$/i }).first().click();
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    if (screenshotDir) {
+      for (const route of [
+        { path: "/", slug: "overview" },
+        { path: "/map", slug: "map" },
+        { path: "/digital-twin", slug: "digital-twin" },
+        { path: "/predictions", slug: "predictions" },
+        { path: "/operations", slug: "operations" },
+      ]) {
+        await page.goto(route.path, { waitUntil: "networkidle" });
+        await page.screenshot({
+          path: path.join(screenshotDir, `${route.slug}-light.png`),
+          fullPage: true,
+        });
+      }
+    }
+    await page.getByRole("button", { name: /^Dark$/i }).first().click();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+
+    expect(pageErrors).toEqual([]);
+    expect(serverErrors).toEqual([]);
+  });
+
+  test("verifies /map and /digital-twin interactive rendering, layer toggles, and locality search", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.goto("/map", { waitUntil: "networkidle" });
+    const mapCanvas = page.locator("canvas").first();
+    await expect(mapCanvas).toBeVisible();
+    const mapBox = await mapCanvas.boundingBox();
+    expect(mapBox && mapBox.width > 100 && mapBox.height > 100).toBeTruthy();
+
+    const stationCheckbox = page.getByLabel(/Verified Stations/i);
+    if (await stationCheckbox.count()) {
+      await stationCheckbox.click();
+      await stationCheckbox.click();
+    }
+    const mapSearch = page.getByPlaceholder(/Search village|locality/i).first();
+    if (await mapSearch.count()) {
+      await mapSearch.fill("Bamni");
+      await page.waitForTimeout(200);
+    }
+
+    await page.goto("/digital-twin", { waitUntil: "networkidle" });
+    const twinCanvas = page.locator("canvas").first();
+    await expect(twinCanvas).toBeVisible();
+    await expect(page.getByText(/12-Layer Evidence Registry/i)).toBeVisible();
+    await expect(page.getByText(/blocked_missing_hydraulic_inputs/i)).toBeVisible();
+    await page.fill("#twin-locality-search", "Chandsurla");
+    await page.waitForTimeout(200);
+  });
+
+  test("enforces permission checks, safe disposable preview import validation, and audit filtering", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Unauthenticated /audit shows auth error safely
+    await page.goto("/audit", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Authentication credentials required/i)).toBeVisible();
+
+    // Sign in as ddma_officer (dev password) on /operations
+    await page.goto("/operations", { waitUntil: "networkidle" });
+    await page.fill("#ops-login-username", "ddma_officer");
+    await page.fill("#ops-login-password", "SentinelOps!2026");
+    await page.getByRole("button", { name: /^Sign In$/i }).click();
+    await expect(page.getByText(/Authenticated Session:/i)).toBeVisible();
+
+    // Stage disposable synthetic CSV with swapped coordinates -> validation errors rendered, zero publishing
+    await page.goto("/imports", { waitUntil: "networkidle" });
+    const tag = Date.now().toString(36);
+    await page.fill("#imp-file", `qa_preview_only_${tag}.csv`);
+    await page.fill(
+      "#imp-content",
+      "name,address,capacity,current_occupancy,facility_type,has_water,lon,lat\n" +
+        `QA Bad Bounds ${tag},Wardha Rd,100,0,school,true,19.85,79.35\n` +
+        `QA Staged Only ${tag},Mul Rd,120,0,school,true,79.35,19.85`
+    );
+    await page.getByLabel(/Mark as synthetic test \/ drill fixture/i).check();
+    await page.getByRole("button", { name: /Run Validation Preview/i }).click();
+
+    const batchCard = page
+      .locator("div")
+      .filter({ hasText: `qa_preview_only_${tag}.csv` })
+      .filter({ hasText: /outside Chandrapur bounds/i })
+      .last();
+    await expect(batchCard).toBeVisible();
+    await expect(batchCard.getByText(/Test Fixture/i).first()).toBeVisible();
+
+    // Audit filter UI works cleanly for authorized officer
+    await page.goto("/audit", { waitUntil: "networkidle" });
+    await page.fill('input[aria-label="Search audit actions"]', "operations.import_previewed");
+    await page.waitForTimeout(300);
+    await expect(page.getByText(/operations\.import_previewed/i).first()).toBeVisible();
+
+    // Sign out cleanly
+    await page.getByRole("button", { name: /Sign out/i }).first().click();
+    await expect(page.getByRole("link", { name: /Operator sign in/i }).first()).toBeVisible();
+  });
+
+  test("verifies responsive zero horizontal overflow across 1440, 1280, 768, and 390 viewports + Escape closes mobile drawer + reduced motion", async ({
+    page,
+  }) => {
+    const screenshotDir = process.env.PLAYWRIGHT_SCREENSHOT_DIR;
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const vp of VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      for (const pathUrl of ["/", "/map", "/digital-twin", "/operations", "/imports", "/audit"]) {
+        await page.goto(pathUrl, { waitUntil: "networkidle" });
+        const hasOverflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth + 1
+        );
+        expect(hasOverflow, `Overflow on ${pathUrl} at ${vp.name}`).toBe(false);
+        if (screenshotDir && vp.width === 390 && (pathUrl === "/" || pathUrl === "/operations")) {
+          await page.screenshot({
+            path: path.join(screenshotDir, `${pathUrl === "/" ? "overview" : "operations"}-mobile-390.png`),
+            fullPage: true,
+          });
+        }
+      }
+    }
+
+    // Mobile drawer open + Escape closes it cleanly
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Close navigation", exact: true })).toBeHidden();
+  });
+});

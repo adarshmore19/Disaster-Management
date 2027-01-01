@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
+import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
 import { formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
 import {
   createShelter,
@@ -58,6 +59,7 @@ export function SheltersView() {
   const [items, setItems] = useState<ShelterItem[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [showForm, setShowForm] = useState(false);
@@ -98,21 +100,17 @@ export function SheltersView() {
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
       className="space-y-5"
     >
-      <section className="rounded-[6px] border border-line bg-surface p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-xl font-semibold text-ink">Shelter Registry & Occupancy</h2>
-            <p className="text-xs text-ink-muted">
-              Unverified shelters are never marked safe or operational until verified by an
-              authorized officer.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeading
+        title="Shelter Registry & Occupancy"
+        eyebrow="Emergency Operations / Shelters"
+        description="Unverified shelters are never marked safe or operational until verified by an authorized officer."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Filter shelters by operational status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="min-h-[34px] rounded-[4px] border border-line bg-surface-raised px-2 text-xs text-ink"
+              className="min-h-[36px] rounded-[4px] border border-line-strong bg-surface-raised px-2.5 text-xs text-ink"
             >
               <option value="">All statuses</option>
               <option value="operational">Operational</option>
@@ -125,19 +123,20 @@ export function SheltersView() {
               <button
                 type="button"
                 onClick={() => setShowForm((v) => !v)}
-                className="min-h-[34px] rounded-[4px] border border-accent bg-accent px-3 text-xs font-medium text-accent-fg"
+                className="min-h-[36px] rounded-[4px] border border-accent bg-accent px-3 text-xs font-medium text-accent-fg"
               >
                 {showForm ? "Close Form" : "+ Register Shelter"}
               </button>
             )}
           </div>
+        }
+      />
+
+      {error && (
+        <div role="alert" className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg">
+          {error}
         </div>
-        {error && (
-          <div role="alert" className="rounded-[4px] border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger-fg">
-            {error}
-          </div>
-        )}
-      </section>
+      )}
 
       {showForm && (
         <form
@@ -241,11 +240,15 @@ export function SheltersView() {
 
       <section className="rounded-[6px] border border-line bg-surface p-4">
         {loading ? (
-          <div className="h-36 animate-pulse rounded-[4px] bg-surface-muted" />
-        ) : items.length === 0 ? (
-          <div className="rounded-[4px] border border-dashed border-line p-6 text-center text-xs text-ink-muted">
-            No shelters registered yet. SentinelAI does not fabricate shelter coordinates or capacity.
+          <div aria-busy="true" aria-label="Loading shelters" className="space-y-2">
+            <Skeleton className="h-14" />
+            <Skeleton className="h-14" />
           </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No shelters registered yet"
+            description="SentinelAI does not fabricate shelter coordinates or capacity. Register an entry or upload a district CSV on /imports."
+          />
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {items.map((sh) => (
@@ -278,7 +281,10 @@ export function SheltersView() {
                   {canVerify && sh.verification_status === "unverified" && (
                     <button
                       type="button"
+                      disabled={busyId === sh.id}
                       onClick={async () => {
+                        setError(null);
+                        setBusyId(sh.id);
                         try {
                           await verifyShelter(sh.id, {
                             operational_status: "operational",
@@ -287,11 +293,13 @@ export function SheltersView() {
                           await load();
                         } catch (e) {
                           setError(e instanceof Error ? e.message : "Verify shelter failed");
+                        } finally {
+                          setBusyId(null);
                         }
                       }}
-                      className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg"
+                      className="rounded-[3px] border border-ok-border bg-ok-bg px-2.5 py-1 font-medium text-ok-fg disabled:opacity-60"
                     >
-                      Verify Operational
+                      {busyId === sh.id ? "Verifying..." : "Verify Operational"}
                     </button>
                   )}
                   {canUpdateOcc && (

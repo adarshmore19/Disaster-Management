@@ -583,7 +583,7 @@ export function ChandrapurMapCanvas({
     return (
       <div
         role="alert"
-        className="flex h-[420px] items-center justify-center rounded-[6px] border border-warn-border bg-warn-bg p-6 text-center text-sm text-warn-fg sm:h-[540px]"
+        className="flex h-[52dvh] min-h-[360px] items-center justify-center rounded-[6px] border border-warn-border bg-warn-bg p-6 text-center text-sm text-warn-fg lg:h-[calc(100dvh-220px)] lg:min-h-[520px]"
       >
         {mapError}
       </div>
@@ -591,7 +591,7 @@ export function ChandrapurMapCanvas({
   }
 
   return (
-    <div className="relative h-[420px] w-full overflow-hidden rounded-[6px] border border-line bg-surface-muted sm:h-[540px]">
+    <div className="relative h-[52dvh] min-h-[360px] w-full overflow-hidden rounded-[6px] border border-line bg-surface-muted lg:h-[calc(100dvh-220px)] lg:min-h-[520px]">
       <div
         ref={containerRef}
         aria-label="Chandrapur GIS Operations Map"

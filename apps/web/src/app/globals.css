@@ -4,23 +4,29 @@
 
 :root {
   color-scheme: light;
-  --bg: #f4f2ec;
-  --surface: #faf9f5;
-  --surface-raised: #ffffff;
-  --surface-muted: #eae6dc;
-  --surface-hover: #e3ded2;
-  --hero-bg: #0e4c63;
+  --bg: #F4F2EC;
+  --surface: #FAF9F5;
+  --surface-raised: #FFFFFF;
+  --surface-muted: #EAE6DC;
+  --surface-hover: #E3DED2;
+  --hero-bg: #0E4C63;
   --hero-fg: #ffffff;
   --hero-muted: #c2dde6;
   --hero-border: #1e607a;
-  --fg: #141a1f;
-  --fg-muted: #525e66;
-  --border: #d7d1c5;
-  --border-strong: #b5ada0;
-  --accent: #0e4c63;
+  --fg: #141A1F;
+  --fg-muted: #525E66;
+  --border: #D7D1C5;
+  --border-strong: #B5ADA0;
+  --accent: #0E4C63;
   --accent-strong: #093647;
   --accent-fg: #ffffff;
   --focus: #1d4ed8;
+  --map-bg: #EBE6DA;
+  --map-station-verified: #047857;
+  --map-river-wardha: #1D4D8B;
+  --map-river-wainganga: #0F766E;
+  --map-river-pranhita: #4338CA;
+  --map-landcover-builtup: #64748B;
 
   --ok-bg: #f0fdf4;
   --ok-border: #15803d;
@@ -65,23 +71,29 @@
 
 .dark {
   color-scheme: dark;
-  --bg: #0b1014;
-  --surface: #11181e;
+  --bg: #0B1014;
+  --surface: #11181E;
   --surface-raised: #172028;
-  --surface-muted: #0e1419;
-  --surface-hover: #1d2832;
-  --hero-bg: #11181e;
-  --hero-fg: #f1f4f6;
-  --hero-muted: #9aa8b4;
-  --hero-border: #23303b;
-  --fg: #f1f4f6;
-  --fg-muted: #9aa8b4;
-  --border: #23303b;
+  --surface-muted: #0E1419;
+  --surface-hover: #1D2832;
+  --hero-bg: #11181E;
+  --hero-fg: #F1F4F6;
+  --hero-muted: #9AA8B4;
+  --hero-border: #23303B;
+  --fg: #F1F4F6;
+  --fg-muted: #9AA8B4;
+  --border: #23303B;
   --border-strong: #354756;
-  --accent: #38bdf8;
-  --accent-strong: #7dd3fc;
-  --accent-fg: #06161c;
-  --focus: #7dd3fc;
+  --accent: #38BDF8;
+  --accent-strong: #7DD3FC;
+  --accent-fg: #06161C;
+  --focus: #7DD3FC;
+  --map-bg: #090E12;
+  --map-station-verified: #10B981;
+  --map-river-wardha: #60A5FA;
+  --map-river-wainganga: #2DD4BF;
+  --map-river-pranhita: #818CF8;
+  --map-landcover-builtup: #94A3B8;
 
   --ok-bg: #0f241b;
   --ok-border: #10b981;
@@ -121,8 +133,22 @@ body {
 }
 
 .topo-bg-light {
-  background-image: radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.05) 0%, transparent 55%);
+  background-image: none;
 }
+
+button:not(:disabled), a[href], [role="button"] { cursor: pointer; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+input, textarea, [contenteditable="true"] { cursor: text; }
+.maplibregl-canvas-container { cursor: crosshair; }
+.maplibregl-canvas-container.maplibregl-interactive { cursor: grab; }
+.maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
+.maplibregl-marker, .maplibregl-interactive[role="button"] { cursor: pointer; }
+
+.panel { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th { background: var(--surface-muted); color: var(--fg-muted); font: 600 11px/1.25 var(--font-geist-mono), monospace; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.data-table th, .data-table td { border-bottom: 1px solid var(--border); padding: 10px 12px; vertical-align: top; }
+.data-table tbody tr:hover { background: var(--surface-hover); }
 
 @media (prefers-reduced-motion: reduce) {
 

@@ -9,10 +9,17 @@ import { EmergencyBanner } from "@/components/EmergencyBanner";
 import {
   ActivityIcon,
   AlertTriangleIcon,
+  CheckCircleIcon,
+  ChevronRightIcon,
+  CompassIcon,
   ConfluenceBeaconIcon,
+  CrosshairIcon,
   DatabaseIcon,
+  DownloadIcon,
+  FileCheckIcon,
   MapLayersIcon,
   MenuIcon,
+  RefreshIcon,
   XIcon,
 } from "@/components/Icons";
 import { useOpsSession } from "@/components/OpsSessionProvider";
@@ -21,49 +28,99 @@ import { BRAND_CONFIG } from "@/lib/brand";
 import { clientEnv } from "@/lib/env";
 import { MOTION_SPRING_SNAPPY } from "@/lib/motion";
 
-interface NavItem {
-  label: string;
-  href: string;
-  tag: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}
-
-const PRIMARY_NAV: NavItem[] = [
-  { label: "Overview", href: "/", tag: "CORE", Icon: ActivityIcon },
-  { label: "Operations", href: "/operations", tag: "EOC", Icon: ActivityIcon },
-  { label: "Incidents", href: "/incidents", tag: "OPS", Icon: AlertTriangleIcon },
-  { label: "Shelters", href: "/shelters", tag: "OPS", Icon: DatabaseIcon },
-  { label: "Resources", href: "/resources", tag: "OPS", Icon: DatabaseIcon },
-  { label: "Assignments", href: "/assignments", tag: "OPS", Icon: ActivityIcon },
-  { label: "Road Closures", href: "/road-closures", tag: "OPS", Icon: AlertTriangleIcon },
-  { label: "Imports", href: "/imports", tag: "DATA", Icon: DatabaseIcon },
-  { label: "Digital Twin", href: "/digital-twin", tag: "TWIN", Icon: MapLayersIcon },
-  { label: "Predictions", href: "/predictions", tag: "ML", Icon: AlertTriangleIcon },
-  { label: "GIS Map", href: "/map", tag: "GIS", Icon: MapLayersIcon },
-  { label: "Audit", href: "/audit", tag: "LOG", Icon: DatabaseIcon },
+const NAV_GROUPS = [
+  {
+    title: "Situational Core",
+    items: [
+      { label: "Overview", href: "/", Icon: ActivityIcon },
+      { label: "GIS Map", href: "/map", Icon: MapLayersIcon },
+      { label: "Digital Twin", href: "/digital-twin", Icon: CompassIcon },
+      { label: "Predictions", href: "/predictions", Icon: RefreshIcon },
+    ],
+  },
+  {
+    title: "Emergency Operations",
+    items: [
+      { label: "Command Center", href: "/operations", Icon: AlertTriangleIcon },
+      { label: "Incidents", href: "/incidents", Icon: FileCheckIcon },
+      { label: "Shelters", href: "/shelters", Icon: CheckCircleIcon },
+      { label: "Resources", href: "/resources", Icon: DatabaseIcon },
+      { label: "Assignments", href: "/assignments", Icon: RefreshIcon },
+      { label: "Road Closures", href: "/road-closures", Icon: CrosshairIcon },
+    ],
+  },
+  {
+    title: "Governance",
+    items: [
+      { label: "Data Imports", href: "/imports", Icon: DownloadIcon },
+      { label: "Audit Logs", href: "/audit", Icon: FileCheckIcon },
+    ],
+  },
 ];
 
+function resolveBreadcrumbLabel(pathname: string): string {
+  if (pathname.startsWith("/incidents/")) {
+    return "Incidents / Detail";
+  }
+  const allItems = NAV_GROUPS.flatMap((g) => g.items);
+  const exact = allItems.find((item) => item.href === pathname);
+  if (exact) return exact.label;
+  const prefix = allItems.find((item) => item.href !== "/" && pathname.startsWith(`${item.href}/`));
+  return prefix?.label ?? "Command";
+}
+
 export function ConsoleShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname() ?? "/";
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const { session, signOut } = useOpsSession();
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    const syncBannerHeight = () => {
+      const banner = document.querySelector<HTMLElement>(
+        '[aria-label="Emergency and operational boundary notice"]'
+      );
+      if (banner) {
+        document.documentElement.style.setProperty(
+          "--emergency-banner-height",
+          `${banner.getBoundingClientRect().height}px`
+        );
+      }
+    };
+    syncBannerHeight();
+    window.addEventListener("resize", syncBannerHeight);
+    return () => window.removeEventListener("resize", syncBannerHeight);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setMobileMenuOpen(false);
+        setMobileOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mobileMenuOpen]);
+  }, [mobileOpen]);
+
+  const openMobileNavigation = () => {
+    const banner = document.querySelector<HTMLElement>(
+      '[aria-label="Emergency and operational boundary notice"]'
+    );
+    if (banner) {
+      document.documentElement.style.setProperty(
+        "--emergency-banner-height",
+        `${banner.getBoundingClientRect().height}px`
+      );
+    }
+    setMobileOpen(true);
+  };
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <a
         href="#main-workspace"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-[4px] focus:border focus:border-focus focus:bg-surface-raised focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-ink focus:shadow-md"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-[4px] focus:border focus:border-focus focus:bg-surface-raised focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-ink"
       >
         Skip to main workspace
       </a>
@@ -73,126 +130,217 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         emergencyNumber={BRAND_CONFIG.emergencyNumber}
       />
 
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-line-strong bg-surface-raised text-accent">
-                <ConfluenceBeaconIcon className="h-5 w-5" />
-              </span>
+      <div className="flex min-h-[calc(100vh-36px)]">
+        <aside
+          aria-label="Primary console sidebar"
+          className={`${collapsed ? "w-[72px]" : "w-[248px]"} ${
+            mobileOpen
+              ? "fixed inset-x-0 bottom-0 top-[var(--emergency-banner-height,76px)] z-40 flex max-w-[280px]"
+              : "hidden"
+          } shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-300 lg:sticky lg:top-0 lg:flex lg:h-screen lg:max-w-none`}
+        >
+          <div
+            className={`flex h-[68px] items-center border-b border-line ${
+              collapsed ? "justify-center gap-1 px-2" : "gap-3 px-4"
+            }`}
+          >
+            <span
+              className={`flex shrink-0 items-center justify-center rounded-[4px] bg-accent text-accent-fg ${
+                collapsed ? "h-8 w-8" : "h-9 w-9"
+              }`}
+            >
+              <ConfluenceBeaconIcon className="h-5 w-5" />
+            </span>
+            {!collapsed && (
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">
-                  <span className="font-semibold text-accent">{BRAND_CONFIG.platformName}</span>
-                  <span aria-hidden="true" className="hidden sm:inline">
-                    ·
-                  </span>
-                  <span className="w-full sm:w-auto">{BRAND_CONFIG.regionLabel}</span>
-                  <span aria-hidden="true" className="hidden sm:inline">
-                    ·
-                  </span>
-                  <span className="hidden sm:inline">{BRAND_CONFIG.storageCrs}</span>
+                <div className="font-semibold tracking-tight text-ink">
+                  {BRAND_CONFIG.platformName}
                 </div>
-                <h1 className="font-display mt-0.5 truncate text-lg font-semibold tracking-tight text-ink sm:text-[22px]">
+                <div className="truncate font-mono text-[11px] text-ink-muted">
+                  {BRAND_CONFIG.regionLabel}
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              className={`hidden shrink-0 items-center justify-center rounded-[4px] text-ink-muted hover:bg-surface-hover hover:text-ink lg:inline-flex ${
+                collapsed ? "h-8 w-6" : "ml-auto h-9 w-9"
+              }`}
+              onClick={() => setCollapsed((v) => !v)}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              <ChevronRightIcon
+                className={`h-4 w-4 transition-transform ${collapsed ? "" : "rotate-180"}`}
+              />
+            </button>
+            <button
+              type="button"
+              className="ml-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[4px] p-2 text-ink-muted hover:bg-surface-hover lg:hidden"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close navigation"
+            >
+              <XIcon className="h-4 w-4" />
+            </button>
+          </div>
+
+          <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4">
+            {NAV_GROUPS.map((group) => (
+              <section key={group.title} className="mb-5">
+                <h2
+                  className={`${
+                    collapsed ? "sr-only" : "px-2"
+                  } mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted`}
+                >
+                  {group.title}
+                </h2>
+                <div className="space-y-1">
+                  {group.items.map(({ label, href, Icon }) => {
+                    const active =
+                      href === "/"
+                        ? pathname === "/"
+                        : pathname === href || pathname.startsWith(`${href}/`);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        title={collapsed ? label : undefined}
+                        aria-label={label}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        className={`relative flex min-h-10 items-center gap-3 rounded-[4px] px-2.5 text-[13px] transition-colors ${
+                          collapsed ? "justify-center px-0" : ""
+                        } ${
+                          active
+                            ? "bg-accent/10 font-medium text-accent"
+                            : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        {!collapsed && <span className="truncate">{label}</span>}
+                        {active && (
+                          <motion.span
+                            layoutId="nav-active"
+                            transition={MOTION_SPRING_SNAPPY}
+                            className="absolute inset-y-2 left-0 w-[2px] rounded-full bg-accent"
+                          />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </nav>
+
+          <div className="border-t border-line p-3">
+            {!collapsed && (
+              <div className="mb-3 space-y-1.5">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Appearance
+                </p>
+                <ThemeSwitcher />
+              </div>
+            )}
+            <div className={`flex items-center gap-2 text-xs text-ink-muted ${collapsed ? "justify-center" : ""}`}>
+              {session?.authenticated ? (
+                collapsed ? (
+                  <button
+                    type="button"
+                    onClick={() => void signOut()}
+                    title={`Sign out (${session.username ?? session.role})`}
+                    aria-label={`Sign out ${session.username ?? session.role}`}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-ok-border/60 bg-ok-bg font-mono text-[11px] font-semibold uppercase text-ok-fg hover:brightness-95"
+                  >
+                    {(session.username ?? session.role).slice(0, 2)}
+                  </button>
+                ) : (
+                  <>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-ink">
+                        {session.full_name ?? session.username ?? session.actor_id}
+                      </p>
+                      <p className="truncate font-mono text-[10px] uppercase text-ok-fg">
+                        {session.role}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void signOut()}
+                      className="shrink-0 rounded-[3px] border border-line px-2 py-1 font-mono text-[11px] text-ink hover:bg-surface-hover"
+                    >
+                      Sign out
+                    </button>
+                  </>
+                )
+              ) : (
+                <Link
+                  href="/operations"
+                  title={collapsed ? "Operator sign in" : undefined}
+                  aria-label="Operator sign in"
+                  onClick={() => setMobileOpen(false)}
+                  className={`inline-flex min-h-9 items-center justify-center rounded-[4px] border border-line bg-surface-raised px-2.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover ${
+                    collapsed ? "w-9 px-0 font-mono text-[10px]" : "w-full"
+                  }`}
+                >
+                  {collapsed ? "ID" : "Operator sign in"}
+                </Link>
+              )}
+            </div>
+          </div>
+        </aside>
+
+        {mobileOpen && (
+          <button
+            type="button"
+            aria-label="Close navigation overlay"
+            className="fixed inset-x-0 bottom-0 top-[var(--emergency-banner-height,76px)] z-30 bg-black/40 lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          />
+        )}
+
+        <div className="min-w-0 flex-1">
+          <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={openMobileNavigation}
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[4px] p-2 hover:bg-surface-hover lg:hidden"
+                aria-label="Open navigation"
+              >
+                <MenuIcon className="h-5 w-5" />
+              </button>
+              <div className="min-w-0">
+                <p className="truncate font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                  {BRAND_CONFIG.platformName} / {resolveBreadcrumbLabel(pathname)}
+                </p>
+                <h1 className="max-w-[190px] truncate text-sm font-semibold text-ink sm:max-w-none">
                   {BRAND_CONFIG.deploymentName}
                 </h1>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {session?.authenticated ? (
-                <div className="flex flex-wrap items-center gap-2 rounded-[4px] border border-ok-border/50 bg-ok-bg/60 px-2.5 py-1 text-[11px] text-ok-fg">
-                  <span className="font-medium">
-                    {session.full_name ?? session.username ?? session.actor_id}
-                  </span>
-                  <span className="rounded-[2px] border border-ok-border/60 px-1 py-0.5 font-mono text-[9px] uppercase">
-                    {session.role}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void signOut()}
-                    className="ml-1 font-mono text-[10px] underline hover:opacity-80"
-                  >
-                    Sign Out
-                  </button>
-                </div>
-              ) : (
-                <Link
-                  href="/operations"
-                  className="rounded-[4px] border border-line bg-surface-muted px-2.5 py-1.5 font-mono text-[11px] text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
-                >
-                  {session ? `Role: ${session.role}` : "Operator Sign In"}
-                </Link>
-              )}
-
-              <ThemeSwitcher />
-              <button
-                type="button"
-                aria-expanded={mobileMenuOpen}
-                aria-controls="console-primary-nav"
-                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-                onClick={() => setMobileMenuOpen((v) => !v)}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[4px] border border-line bg-surface-raised text-ink transition-colors hover:border-line-strong lg:hidden"
-              >
-                {mobileMenuOpen ? <XIcon className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />}
-              </button>
+            <div className="flex shrink-0 items-center gap-3">
+              <span className="hidden rounded-[2px] border border-line bg-surface-muted px-2 py-0.5 font-mono text-[10px] text-ink-muted sm:inline-block">
+                {BRAND_CONFIG.storageCrs}
+              </span>
+              <span className="hidden text-xs text-ink-muted xl:block">
+                Human decision authority retained
+              </span>
+              <div className="lg:hidden">
+                <ThemeSwitcher />
+              </div>
             </div>
-          </div>
+          </header>
 
-          <div
-            id="console-primary-nav"
-            className={`${
-              mobileMenuOpen ? "block" : "hidden"
-            } border-t border-line py-2 lg:flex lg:items-center lg:justify-between lg:gap-4 lg:py-0`}
+          <main
+            id="main-workspace"
+            tabIndex={-1}
+            className="mx-auto max-w-[1600px] space-y-6 px-4 py-6 outline-none sm:px-6 lg:px-8"
           >
-            <nav
-              aria-label="Console modules"
-              className="flex flex-col gap-1 lg:flex-row lg:flex-wrap lg:gap-0.5"
-            >
-              {PRIMARY_NAV.map(({ label, href, tag, Icon }) => {
-                const currentPath = pathname ?? "";
-                const isActive =
-                  href === "/"
-                    ? currentPath === "/"
-                    : currentPath === href || currentPath.startsWith(`${href}/`);
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    aria-current={isActive ? "page" : undefined}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`relative inline-flex min-h-[40px] shrink-0 items-center gap-1 px-2 py-1.5 text-xs font-medium transition-colors ${
-                      isActive ? "text-ink" : "text-ink-muted hover:text-ink"
-                    }`}
-                  >
-                    <Icon
-                      className={`h-3.5 w-3.5 ${isActive ? "text-accent" : "text-ink-muted"}`}
-                    />
-                    <span>{label}</span>
-                    <span className="rounded-[2px] border border-line bg-surface-muted px-1 py-0.5 font-mono text-[9px] text-ink-muted">
-                      {tag}
-                    </span>
-                    {isActive && (
-                      <motion.span
-                        layoutId="console-nav-indicator"
-                        transition={MOTION_SPRING_SNAPPY}
-                        className="absolute inset-x-2 bottom-0 h-[2px] bg-accent"
-                      />
-                    )}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+            {children}
+          </main>
         </div>
-      </header>
-
-      <main
-        id="main-workspace"
-        tabIndex={-1}
-        className="mx-auto max-w-[1600px] space-y-6 px-4 py-6 outline-none sm:px-6"
-      >
-        {children}
-      </main>
+      </div>
     </div>
   );
 }

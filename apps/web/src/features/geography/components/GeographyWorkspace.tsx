@@ -28,7 +28,7 @@ const LazyChandrapurMapCanvas = dynamic(
     loading: () => (
       <div
         aria-busy="true"
-        className="flex h-[420px] items-center justify-center rounded-[6px] border border-line bg-surface-muted text-sm text-ink-muted sm:h-[540px]"
+        className="flex h-[52dvh] min-h-[360px] items-center justify-center rounded-[6px] border border-line bg-surface-muted text-sm text-ink-muted lg:h-[calc(100dvh-220px)] lg:min-h-[520px]"
       >
         Initializing MapLibre GIS canvas...
       </div>
@@ -218,12 +218,12 @@ export function GeographyWorkspace() {
               riverUnclassifiedCount={riverStats.unclassified}
             />
 
-            <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-12">
-              <div className="space-y-2.5 xl:col-span-8">
+            <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12 xl:gap-5">
+              <div className="min-w-0 space-y-2.5 lg:col-span-7 xl:col-span-8">
                 {loading && !localities ? (
                   <div
                     aria-busy="true"
-                    className="flex h-[420px] items-center justify-center rounded-[6px] border border-line bg-surface-muted text-sm text-ink-muted sm:h-[540px]"
+                    className="flex h-[52dvh] min-h-[360px] items-center justify-center rounded-[6px] border border-line bg-surface-muted text-sm text-ink-muted lg:h-[calc(100dvh-220px)] lg:min-h-[520px]"
                   >
                     Loading Chandrapur vector layers from PostGIS...
                   </div>
@@ -309,7 +309,7 @@ export function GeographyWorkspace() {
 
               <aside
                 aria-labelledby="village-info-heading"
-                className="flex flex-col gap-4 xl:col-span-4"
+                className="flex min-w-0 flex-col gap-4 lg:col-span-5 xl:col-span-4"
               >
                 <LocalityDossier
                   selectedDetail={selectedDetail}
