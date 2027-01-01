@@ -3,11 +3,27 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 const VIEWPORTS = [
+  { name: "desktop-1920", width: 1920, height: 1080 },
   { name: "desktop-1440", width: 1440, height: 900 },
-  { name: "laptop-1280", width: 1280, height: 800 },
+  { name: "laptop-1024", width: 1024, height: 768 },
   { name: "tablet-768", width: 768, height: 1024 },
   { name: "mobile-390", width: 390, height: 844 },
+  { name: "mobile-360", width: 360, height: 800 },
 ] as const;
+
+async function triggerScrollReveals(page: import("@playwright/test").Page) {
+  await page.evaluate(async () => {
+    const step = Math.max(window.innerHeight * 0.75, 450);
+    for (let y = 0; y <= document.body.scrollHeight; y += step) {
+      window.scrollTo(0, y);
+      await new Promise((r) => setTimeout(r, 140));
+    }
+    window.scrollTo(0, document.body.scrollHeight);
+    await new Promise((r) => setTimeout(r, 420));
+    window.scrollTo(0, 0);
+  });
+  await page.waitForTimeout(350);
+}
 
 const CORE_ROUTES = [
   { path: "/", slug: "overview", heading: /Which villages or wards need attention/i },
@@ -46,12 +62,42 @@ test.describe("SentinelAI Website End-to-End QA", () => {
     await page.getByRole("button", { name: /^Dark$/i }).first().click();
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 
+    // Verify theme-matched SVG cursor system & favicon assets resolve and bind properly
+    for (const asset of [
+      "/favicon.svg",
+      "/cursors/sentinel-dark.svg",
+      "/cursors/sentinel-dark-hover.svg",
+      "/cursors/sentinel-dark-crosshair.svg",
+      "/cursors/sentinel-dark-grab.svg",
+      "/cursors/sentinel-dark-grabbing.svg",
+      "/cursors/sentinel-dark-wait.svg",
+      "/cursors/sentinel-light.svg",
+      "/cursors/sentinel-light-hover.svg",
+      "/cursors/sentinel-light-crosshair.svg",
+      "/cursors/sentinel-light-grab.svg",
+      "/cursors/sentinel-light-grabbing.svg",
+      "/cursors/sentinel-light-wait.svg",
+    ]) {
+      const res = await page.request.get(asset);
+      expect(res.status(), `Asset ${asset} HTTP status`).toBe(200);
+    }
+    const darkBodyCursor = await page.evaluate(() => getComputedStyle(document.body).cursor);
+    expect(darkBodyCursor).toContain("sentinel-dark.svg");
+    const darkLinkCursor = await page.evaluate(() => {
+      const link = document.querySelector('a[href="/map"]');
+      return link ? getComputedStyle(link).cursor : "";
+    });
+    expect(darkLinkCursor).toContain("sentinel-dark-hover.svg");
+
     for (const route of CORE_ROUTES) {
       await page.goto(route.path, { waitUntil: "networkidle" });
       await expect(page.getByText(/India Emergency 112/i)).toBeVisible();
       await expect(page.locator("h1")).toHaveCount(1);
       await expect(page.getByText(route.heading).first()).toBeVisible();
       if (screenshotDir) {
+        if (route.path === "/") {
+          await triggerScrollReveals(page);
+        }
         await page.screenshot({
           path: path.join(screenshotDir, `${route.slug}-dark.png`),
           fullPage: true,
@@ -69,6 +115,13 @@ test.describe("SentinelAI Website End-to-End QA", () => {
     // Theme switching Light -> capture Light theme on key pages -> Dark
     await page.getByRole("button", { name: /^Light$/i }).first().click();
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    const lightBodyCursor = await page.evaluate(() => getComputedStyle(document.body).cursor);
+    expect(lightBodyCursor).toContain("sentinel-light.svg");
+    const lightLinkCursor = await page.evaluate(() => {
+      const link = document.querySelector('a[href="/map"]');
+      return link ? getComputedStyle(link).cursor : "";
+    });
+    expect(lightLinkCursor).toContain("sentinel-light-hover.svg");
     if (screenshotDir) {
       for (const route of [
         { path: "/", slug: "overview" },
@@ -78,6 +131,9 @@ test.describe("SentinelAI Website End-to-End QA", () => {
         { path: "/operations", slug: "operations" },
       ]) {
         await page.goto(route.path, { waitUntil: "networkidle" });
+        if (route.path === "/") {
+          await triggerScrollReveals(page);
+        }
         await page.screenshot({
           path: path.join(screenshotDir, `${route.slug}-light.png`),
           fullPage: true,
@@ -170,7 +226,7 @@ test.describe("SentinelAI Website End-to-End QA", () => {
     await expect(page.getByRole("link", { name: /Operator sign in/i }).first()).toBeVisible();
   });
 
-  test("verifies responsive zero horizontal overflow across 1440, 1280, 768, and 390 viewports + Escape closes mobile drawer + reduced motion", async ({
+  test("verifies responsive zero horizontal overflow across 1920, 1440, 1024, 768, 390, and 360 viewports + Escape closes mobile drawer + reduced motion", async ({
     page,
   }) => {
     const screenshotDir = process.env.PLAYWRIGHT_SCREENSHOT_DIR;
@@ -184,6 +240,9 @@ test.describe("SentinelAI Website End-to-End QA", () => {
         );
         expect(hasOverflow, `Overflow on ${pathUrl} at ${vp.name}`).toBe(false);
         if (screenshotDir && vp.width === 390 && (pathUrl === "/" || pathUrl === "/operations")) {
+          if (pathUrl === "/") {
+            await triggerScrollReveals(page);
+          }
           await page.screenshot({
             path: path.join(screenshotDir, `${pathUrl === "/" ? "overview" : "operations"}-mobile-390.png`),
             fullPage: true,

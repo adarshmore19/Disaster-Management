@@ -9,10 +9,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: `${BRAND_CONFIG.platformName} · ${BRAND_CONFIG.deploymentName}`,
-  description:
-    "Chandrapur district-level riverine flood decision-support console for situational awareness and officer coordination.",
+  description: `${BRAND_CONFIG.tagline} — Chandrapur district riverine flood situational awareness and human-supervised coordination.`,
   icons: {
-    icon: "/favicon.svg",
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    shortcut: "/favicon.svg",
+    apple: "/favicon.svg",
   },
 };
 

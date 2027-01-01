@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ActivityIcon, DatabaseIcon, RefreshIcon } from "@/components/Icons";
+import { ActivityIcon, ChevronRightIcon, DatabaseIcon, RefreshIcon } from "@/components/Icons";
+import { ScrollRevealSection } from "@/components/MotionPrimitives";
 import {
   ApiClientError,
   fetchHydrometeorologyAvailability,
@@ -12,7 +13,6 @@ import {
   fetchSystemReadiness,
 } from "@/lib/api-client";
 import { clientEnv } from "@/lib/env";
-import { MOTION_DURATION, MOTION_EASE_OUT_EXPO } from "@/lib/motion";
 import type {
   DependencyCheck,
   HealthResponse,
@@ -115,11 +115,7 @@ export function SystemStatusPanel() {
   }, [refreshStatus]);
 
   const dbCheck: DependencyCheck | undefined = state.readiness?.checks?.database;
-  const backendState = state.loading
-    ? "loading"
-    : state.health
-      ? "ok"
-      : "unavailable";
+  const backendState = state.loading ? "loading" : state.health ? "ok" : "unavailable";
   const readinessState = state.loading
     ? "loading"
     : state.readiness
@@ -127,36 +123,36 @@ export function SystemStatusPanel() {
       : "unavailable";
 
   return (
-    <motion.section
+    <ScrollRevealSection
       aria-labelledby="system-status-heading"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: MOTION_DURATION.base, delay: 0.06, ease: MOTION_EASE_OUT_EXPO }}
-      className="rounded-[6px] border border-line bg-surface px-4 py-4 sm:px-5"
+      className="border-t border-line pt-10 sm:pt-12"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 id="system-status-heading" className="font-display text-[17px] font-semibold text-ink">
-            02 / Live Dependency Ledger
-          </h2>
-          <p className="font-mono text-[11px] text-ink-muted">
-            Target:{" "}
-            <code className="rounded-[2px] border border-line bg-surface-muted px-1.5 py-0.5 text-ink">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+        <div>
+          <p className="text-xs font-medium text-ink-muted">Infrastructure &amp; Dataset Health</p>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2
+              id="system-status-heading"
+              className="font-display text-2xl font-semibold tracking-[-0.03em] text-ink"
+            >
+              Live Dependency Ledger
+            </h2>
+            <code className="rounded-md border border-line bg-surface-muted px-2 py-0.5 font-mono text-xs text-ink-muted">
               {clientEnv.NEXT_PUBLIC_API_BASE_URL}
             </code>
-          </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <span className="hidden font-mono text-[11px] tabular-nums text-ink-muted md:inline">
-            Last check (UTC): {state.lastCheckedUtc ?? "Pending"}
+          <span className="hidden font-mono text-xs tabular-nums text-ink-muted md:inline">
+            Last check {state.lastCheckedUtc ?? "Pending"}
           </span>
           <motion.button
             type="button"
             whileTap={{ scale: 0.985 }}
             onClick={() => void refreshStatus()}
             disabled={state.loading}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] border border-line-strong bg-surface-raised px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover hover:border-accent disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[36px]"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-line-strong bg-surface-raised px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshIcon className={`h-3.5 w-3.5 ${state.loading ? "animate-spin" : ""}`} />
             <span>{state.loading ? "Checking..." : "Refresh Status"}</span>
@@ -164,15 +160,16 @@ export function SystemStatusPanel() {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
-        <div className="pb-3 md:pb-0 md:pr-5">
+      {/* Spacious split service readout */}
+      <div className="mt-6 grid grid-cols-1 gap-8 border-b border-line pb-8 md:grid-cols-2 md:gap-12">
+        <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-              <ActivityIcon className="h-3.5 w-3.5 text-accent" />
+            <h3 className="inline-flex items-center gap-2 text-sm font-medium text-ink">
+              <ActivityIcon className="h-4 w-4 text-accent" />
               <span>Backend API Service</span>
             </h3>
             <span
-              className={`rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${statusBadgeStyle(
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusBadgeStyle(
                 backendState
               )}`}
             >
@@ -180,22 +177,28 @@ export function SystemStatusPanel() {
             </span>
           </div>
           {state.health ? (
-            <dl className="mt-2.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <dt className="text-[11px] text-ink-muted">Version</dt>
-                <dd className="font-mono font-medium tabular-nums text-ink">{state.health.version}</dd>
+                <dt className="text-xs text-ink-muted">Version</dt>
+                <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-ink">
+                  {state.health.version}
+                </dd>
               </div>
               <div>
-                <dt className="text-[11px] text-ink-muted">Mode</dt>
-                <dd className="font-mono font-medium text-ink">{state.health.operational_mode}</dd>
+                <dt className="text-xs text-ink-muted">Mode</dt>
+                <dd className="mt-1 font-mono text-base font-medium text-ink">
+                  {state.health.operational_mode}
+                </dd>
               </div>
               <div>
-                <dt className="text-[11px] text-ink-muted">Reported UTC</dt>
-                <dd className="truncate font-mono tabular-nums text-ink">{state.health.timestamp_utc}</dd>
+                <dt className="text-xs text-ink-muted">Reported UTC</dt>
+                <dd className="mt-1 truncate font-mono text-xs tabular-nums text-ink-muted">
+                  {state.health.timestamp_utc}
+                </dd>
               </div>
             </dl>
           ) : (
-            <p className="mt-2 text-xs text-danger-fg">
+            <p className="text-sm text-danger-fg">
               {state.loading
                 ? "Querying /api/v1/health..."
                 : state.healthError ?? "No response from backend health endpoint."}
@@ -203,14 +206,14 @@ export function SystemStatusPanel() {
           )}
         </div>
 
-        <div className="pt-3 md:pl-5 md:pt-0">
+        <div className="space-y-4 md:border-l md:border-line md:pl-12">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-              <DatabaseIcon className="h-3.5 w-3.5 text-accent" />
+            <h3 className="inline-flex items-center gap-2 text-sm font-medium text-ink">
+              <DatabaseIcon className="h-4 w-4 text-accent" />
               <span>PostgreSQL + PostGIS</span>
             </h3>
             <span
-              className={`rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${statusBadgeStyle(
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${statusBadgeStyle(
                 readinessState
               )}`}
             >
@@ -222,28 +225,28 @@ export function SystemStatusPanel() {
             </span>
           </div>
           {state.readiness && dbCheck ? (
-            <dl className="mt-2.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <dt className="text-[11px] text-ink-muted">HTTP Status</dt>
-                <dd className="font-mono font-medium tabular-nums text-ink">
+                <dt className="text-xs text-ink-muted">HTTP Status</dt>
+                <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-ink">
                   {state.readinessHttpStatus}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] text-ink-muted">PostGIS</dt>
-                <dd className="truncate font-mono tabular-nums text-ink">
+                <dt className="text-xs text-ink-muted">PostGIS</dt>
+                <dd className="mt-1 truncate font-mono text-xs font-medium tabular-nums text-ink">
                   {dbCheck.postgis_version ?? "Unavailable"}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] text-ink-muted">Detail</dt>
-                <dd className="truncate text-ink" title={dbCheck.detail ?? ""}>
+                <dt className="text-xs text-ink-muted">Detail</dt>
+                <dd className="mt-1 truncate text-xs text-ink-muted" title={dbCheck.detail ?? ""}>
                   {dbCheck.detail ?? "No detail provided"}
                 </dd>
               </div>
             </dl>
           ) : (
-            <p className="mt-2 text-xs text-danger-fg">
+            <p className="text-sm text-danger-fg">
               {state.loading
                 ? "Querying /api/v1/ready..."
                 : state.readinessError ?? "Database readiness could not be verified."}
@@ -252,12 +255,11 @@ export function SystemStatusPanel() {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-xs sm:grid-cols-3 lg:grid-cols-5">
+      {/* Airy operational inventory counters */}
+      <div className="mt-6 grid grid-cols-2 items-end gap-6 sm:grid-cols-3 lg:grid-cols-5">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-            Stations (With Data)
-          </p>
-          <p className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+          <p className="text-xs font-medium text-ink-muted">Stations (With Data)</p>
+          <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink">
             {state.availability
               ? `${state.availability.hydrological.stations_with_observations} / ${state.availability.hydrological.total_stations}`
               : state.loading
@@ -266,10 +268,8 @@ export function SystemStatusPanel() {
           </p>
         </div>
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-            Rainfall Rows (Localities)
-          </p>
-          <p className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+          <p className="text-xs font-medium text-ink-muted">Rainfall Rows (Localities)</p>
+          <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink">
             {state.availability
               ? `${state.availability.rainfall.total_observations} (${state.availability.rainfall.localities_with_data})`
               : state.loading
@@ -278,10 +278,8 @@ export function SystemStatusPanel() {
           </p>
         </div>
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-            Flood Events / SAR
-          </p>
-          <p className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+          <p className="text-xs font-medium text-ink-muted">Flood Events / SAR</p>
+          <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink">
             {state.availability
               ? `${state.availability.flood_events.total_events} / ${state.availability.satellite.scenes_available}`
               : state.loading
@@ -290,10 +288,8 @@ export function SystemStatusPanel() {
           </p>
         </div>
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-            ML Pipeline Readiness
-          </p>
-          <p className="mt-0.5 font-mono text-[11px] font-semibold text-ink">
+          <p className="text-xs font-medium text-ink-muted">ML Pipeline Readiness</p>
+          <p className="mt-1 text-sm font-semibold text-ink">
             {state.mlReadiness
               ? state.mlReadiness.can_train_supervised_model
                 ? "Ready for Training"
@@ -303,21 +299,23 @@ export function SystemStatusPanel() {
                 : "Unavailable"}
           </p>
         </div>
-        <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-3 lg:col-span-1 lg:justify-end">
+        <div className="col-span-2 flex flex-wrap items-center gap-3 sm:col-span-3 lg:col-span-1 lg:justify-end">
           <Link
             href="/digital-twin"
-            className="rounded-[3px] border border-line bg-surface-raised px-2 py-1 font-mono text-[11px] text-ink hover:border-line-strong"
+            className="group inline-flex items-center gap-1 rounded-lg border border-line bg-surface-raised px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
           >
-            Digital Twin →
+            <span>Digital Twin</span>
+            <ChevronRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </Link>
           <Link
             href="/predictions"
-            className="rounded-[3px] border border-line bg-surface-raised px-2 py-1 font-mono text-[11px] text-ink hover:border-line-strong"
+            className="group inline-flex items-center gap-1 rounded-lg border border-line bg-surface-raised px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
           >
-            Predictions →
+            <span>Predictions</span>
+            <ChevronRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
       </div>
-    </motion.section>
+    </ScrollRevealSection>
   );
 }

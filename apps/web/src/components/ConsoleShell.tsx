@@ -12,7 +12,6 @@ import {
   CheckCircleIcon,
   ChevronRightIcon,
   CompassIcon,
-  ConfluenceBeaconIcon,
   CrosshairIcon,
   DatabaseIcon,
   DownloadIcon,
@@ -22,7 +21,9 @@ import {
   RefreshIcon,
   XIcon,
 } from "@/components/Icons";
+import { PageTransition } from "@/components/MotionPrimitives";
 import { useOpsSession } from "@/components/OpsSessionProvider";
+import { SentinelShieldMark, SentinelWordmark } from "@/components/SentinelLogo";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { BRAND_CONFIG } from "@/lib/brand";
 import { clientEnv } from "@/lib/env";
@@ -39,7 +40,7 @@ const NAV_GROUPS = [
     ],
   },
   {
-    title: "Emergency Operations",
+    title: "Operations",
     items: [
       { label: "Command Center", href: "/operations", Icon: AlertTriangleIcon },
       { label: "Incidents", href: "/incidents", Icon: FileCheckIcon },
@@ -120,7 +121,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-canvas text-ink">
       <a
         href="#main-workspace"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-[4px] focus:border focus:border-focus focus:bg-surface-raised focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-ink"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:border focus:border-focus focus:bg-surface-raised focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-ink"
       >
         Skip to main workspace
       </a>
@@ -130,53 +131,50 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         emergencyNumber={BRAND_CONFIG.emergencyNumber}
       />
 
-      <div className="flex min-h-[calc(100vh-36px)]">
+      <div className="flex min-h-[calc(100vh-38px)]">
         <aside
           aria-label="Primary console sidebar"
-          className={`${collapsed ? "w-[72px]" : "w-[248px]"} ${
+          className={`${collapsed ? "w-[72px]" : "w-[244px]"} ${
             mobileOpen
-              ? "fixed inset-x-0 bottom-0 top-[var(--emergency-banner-height,76px)] z-40 flex max-w-[280px]"
+              ? "fixed inset-x-0 bottom-0 top-[var(--emergency-banner-height,76px)] z-40 flex max-w-[280px] shadow-2xl"
               : "hidden"
-          } shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-300 lg:sticky lg:top-0 lg:flex lg:h-screen lg:max-w-none`}
+          } shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-0 lg:flex lg:h-screen lg:max-w-none lg:shadow-none`}
         >
           <div
-            className={`flex h-[68px] items-center border-b border-line ${
+            className={`flex h-16 items-center border-b border-line ${
               collapsed ? "justify-center gap-1 px-2" : "gap-3 px-4"
             }`}
           >
-            <span
-              className={`flex shrink-0 items-center justify-center rounded-[4px] bg-accent text-accent-fg ${
-                collapsed ? "h-8 w-8" : "h-9 w-9"
-              }`}
-            >
-              <ConfluenceBeaconIcon className="h-5 w-5" />
-            </span>
+            <SentinelShieldMark
+              variant="app-icon"
+              className={`shrink-0 ${collapsed ? "h-8 w-8" : "h-9 w-9"}`}
+            />
             {!collapsed && (
               <div className="min-w-0">
-                <div className="font-semibold tracking-tight text-ink">
-                  {BRAND_CONFIG.platformName}
-                </div>
-                <div className="truncate font-mono text-[11px] text-ink-muted">
-                  {BRAND_CONFIG.regionLabel}
+                <SentinelWordmark size="sm" />
+                <div className="mt-0.5 truncate text-[11px] text-ink-muted">
+                  Chandrapur · Godavari
                 </div>
               </div>
             )}
             <button
               type="button"
-              className={`hidden shrink-0 items-center justify-center rounded-[4px] text-ink-muted hover:bg-surface-hover hover:text-ink lg:inline-flex ${
-                collapsed ? "h-8 w-6" : "ml-auto h-9 w-9"
+              className={`hidden shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink lg:inline-flex ${
+                collapsed ? "h-8 w-6" : "ml-auto h-8 w-8"
               }`}
               onClick={() => setCollapsed((v) => !v)}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
               <ChevronRightIcon
-                className={`h-4 w-4 transition-transform ${collapsed ? "" : "rotate-180"}`}
+                className={`h-4 w-4 transition-transform duration-200 ${
+                  collapsed ? "" : "rotate-180"
+                }`}
               />
             </button>
             <button
               type="button"
-              className="ml-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[4px] p-2 text-ink-muted hover:bg-surface-hover lg:hidden"
+              className="ml-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md p-2 text-ink-muted hover:bg-surface-hover lg:hidden"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
             >
@@ -184,17 +182,22 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             </button>
           </div>
 
-          <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4">
+          <nav
+            aria-label="Primary navigation"
+            className={`flex-1 space-y-6 py-5 ${
+              collapsed ? "overflow-visible px-2" : "overflow-y-auto px-3"
+            }`}
+          >
             {NAV_GROUPS.map((group) => (
-              <section key={group.title} className="mb-5">
+              <section key={group.title}>
                 <h2
                   className={`${
-                    collapsed ? "sr-only" : "px-2"
-                  } mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted`}
+                    collapsed ? "sr-only" : "px-3"
+                  } mb-1.5 text-[11px] font-medium tracking-wide text-ink-muted/80`}
                 >
                   {group.title}
                 </h2>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   {group.items.map(({ label, href, Icon }) => {
                     const active =
                       href === "/"
@@ -208,22 +211,36 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                         aria-label={label}
                         aria-current={active ? "page" : undefined}
                         onClick={() => setMobileOpen(false)}
-                        className={`relative flex min-h-10 items-center gap-3 rounded-[4px] px-2.5 text-[13px] transition-colors ${
+                        className={`group/nav relative flex min-h-[38px] items-center gap-3 rounded-lg px-3 text-[13.5px] transition-colors ${
                           collapsed ? "justify-center px-0" : ""
                         } ${
                           active
-                            ? "bg-accent/10 font-medium text-accent"
-                            : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                            ? "bg-surface-muted font-medium text-ink dark:bg-surface-hover"
+                            : "text-ink-muted hover:bg-surface-hover/65 hover:text-ink"
                         }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon
+                          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                            active
+                              ? "text-accent"
+                              : "text-ink-muted group-hover/nav:translate-x-0.5 group-hover/nav:text-ink"
+                          }`}
+                        />
                         {!collapsed && <span className="truncate">{label}</span>}
                         {active && (
                           <motion.span
-                            layoutId="nav-active"
+                            layoutId="nav-active-rail"
                             transition={MOTION_SPRING_SNAPPY}
-                            className="absolute inset-y-2 left-0 w-[2px] rounded-full bg-accent"
+                            className="absolute inset-y-2 left-0 w-[2.5px] rounded-full bg-accent"
                           />
+                        )}
+                        {collapsed && (
+                          <span
+                            role="tooltip"
+                            className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md border border-line-strong bg-surface-raised px-2.5 py-1 text-xs font-medium text-ink opacity-0 shadow-lg transition-opacity duration-150 group-hover/nav:opacity-100 group-focus-visible/nav:opacity-100 lg:block"
+                          >
+                            {label}
+                          </span>
                         )}
                       </Link>
                     );
@@ -233,16 +250,18 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          <div className="border-t border-line p-3">
+          <div className="border-t border-line p-3.5">
             {!collapsed && (
-              <div className="mb-3 space-y-1.5">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Appearance
-                </p>
-                <ThemeSwitcher />
+              <div className="mb-3 flex flex-col gap-1.5">
+                <p className="text-[11px] font-medium text-ink-muted">Appearance</p>
+                <ThemeSwitcher namespace="sidebar" />
               </div>
             )}
-            <div className={`flex items-center gap-2 text-xs text-ink-muted ${collapsed ? "justify-center" : ""}`}>
+            <div
+              className={`flex items-center gap-2 text-xs text-ink-muted ${
+                collapsed ? "justify-center" : ""
+              }`}
+            >
               {session?.authenticated ? (
                 collapsed ? (
                   <button
@@ -250,7 +269,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                     onClick={() => void signOut()}
                     title={`Sign out (${session.username ?? session.role})`}
                     aria-label={`Sign out ${session.username ?? session.role}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-ok-border/60 bg-ok-bg font-mono text-[11px] font-semibold uppercase text-ok-fg hover:brightness-95"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-ok-border bg-ok-bg font-mono text-[11px] font-semibold uppercase text-ok-fg hover:brightness-95"
                   >
                     {(session.username ?? session.role).slice(0, 2)}
                   </button>
@@ -260,14 +279,14 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                       <p className="truncate font-medium text-ink">
                         {session.full_name ?? session.username ?? session.actor_id}
                       </p>
-                      <p className="truncate font-mono text-[10px] uppercase text-ok-fg">
+                      <p className="truncate text-[11px] font-medium text-ok-fg">
                         {session.role}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void signOut()}
-                      className="shrink-0 rounded-[3px] border border-line px-2 py-1 font-mono text-[11px] text-ink hover:bg-surface-hover"
+                      className="shrink-0 rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
                     >
                       Sign out
                     </button>
@@ -279,7 +298,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                   title={collapsed ? "Operator sign in" : undefined}
                   aria-label="Operator sign in"
                   onClick={() => setMobileOpen(false)}
-                  className={`inline-flex min-h-9 items-center justify-center rounded-[4px] border border-line bg-surface-raised px-2.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover ${
+                  className={`inline-flex min-h-9 items-center justify-center rounded-lg border border-line-strong bg-surface-raised px-3 text-xs font-medium text-ink transition-colors hover:bg-surface-hover ${
                     collapsed ? "w-9 px-0 font-mono text-[10px]" : "w-full"
                   }`}
                 >
@@ -294,40 +313,41 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             aria-label="Close navigation overlay"
-            className="fixed inset-x-0 bottom-0 top-[var(--emergency-banner-height,76px)] z-30 bg-black/40 lg:hidden"
+            className="fixed inset-x-0 bottom-0 top-[var(--emergency-banner-height,76px)] z-30 bg-black/45 backdrop-blur-[1px] lg:hidden"
             onClick={() => setMobileOpen(false)}
           />
         )}
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-2">
+          <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-8">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={openMobileNavigation}
-                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[4px] p-2 hover:bg-surface-hover lg:hidden"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-2 text-ink hover:bg-surface-hover lg:hidden"
                 aria-label="Open navigation"
               >
                 <MenuIcon className="h-5 w-5" />
               </button>
               <div className="min-w-0">
-                <p className="truncate font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                  {BRAND_CONFIG.platformName} / {resolveBreadcrumbLabel(pathname)}
+                <p className="truncate text-[11px] font-medium text-ink-muted">
+                  {BRAND_CONFIG.platformName} <span className="mx-1 opacity-50">/</span>{" "}
+                  {resolveBreadcrumbLabel(pathname)}
                 </p>
-                <h1 className="max-w-[190px] truncate text-sm font-semibold text-ink sm:max-w-none">
+                <h1 className="max-w-[200px] truncate text-sm font-semibold tracking-tight text-ink sm:max-w-none sm:text-[15px]">
                   {BRAND_CONFIG.deploymentName}
                 </h1>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <span className="hidden rounded-[2px] border border-line bg-surface-muted px-2 py-0.5 font-mono text-[10px] text-ink-muted sm:inline-block">
+              <span className="hidden rounded-full border border-line bg-surface-muted px-2.5 py-0.5 font-mono text-[11px] text-ink-muted sm:inline-block">
                 {BRAND_CONFIG.storageCrs}
               </span>
               <span className="hidden text-xs text-ink-muted xl:block">
                 Human decision authority retained
               </span>
               <div className="lg:hidden">
-                <ThemeSwitcher />
+                <ThemeSwitcher namespace="mobile" />
               </div>
             </div>
           </header>
@@ -335,9 +355,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           <main
             id="main-workspace"
             tabIndex={-1}
-            className="mx-auto max-w-[1600px] space-y-6 px-4 py-6 outline-none sm:px-6 lg:px-8"
+            className="mx-auto max-w-[1480px] px-4 py-8 outline-none sm:px-8 lg:px-10"
           >
-            {children}
+            <PageTransition routeKey={pathname} className="space-y-10 sm:space-y-12">
+              {children}
+            </PageTransition>
           </main>
         </div>
       </div>

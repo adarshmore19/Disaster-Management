@@ -38,7 +38,7 @@ export function LayerControlDeck({
       swatch: (
         <span
           aria-hidden="true"
-          className="inline-block h-3 w-3 shrink-0 border-2"
+          className="inline-block h-3 w-3 shrink-0 rounded-[2px] border-2"
           style={{ borderColor: palette.districtOutline }}
         />
       ),
@@ -49,7 +49,7 @@ export function LayerControlDeck({
       swatch: (
         <span
           aria-hidden="true"
-          className="inline-block h-3 w-3 shrink-0 border"
+          className="inline-block h-3 w-3 shrink-0 rounded-[2px] border"
           style={{
             backgroundColor: palette.localityFill,
             borderColor: palette.localityOutline,
@@ -63,7 +63,7 @@ export function LayerControlDeck({
       swatch: (
         <span
           aria-hidden="true"
-          className="inline-block h-3 w-3 shrink-0 border border-warn-border bg-warn-bg"
+          className="inline-block h-3 w-3 shrink-0 rounded-[2px] border border-warn-border bg-warn-bg"
         />
       ),
     },
@@ -71,12 +71,9 @@ export function LayerControlDeck({
       key: "riversAttributed",
       label: `Attributed Rivers (${riverAttributedCount})`,
       swatch: (
-        <span
-          aria-hidden="true"
-          className="inline-flex shrink-0 items-center gap-0.5"
-        >
-          <span className="h-1 w-2" style={{ backgroundColor: palette.wardha }} />
-          <span className="h-1 w-2" style={{ backgroundColor: palette.wainganga }} />
+        <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-0.5">
+          <span className="h-1 w-2 rounded-full" style={{ backgroundColor: palette.wardha }} />
+          <span className="h-1 w-2 rounded-full" style={{ backgroundColor: palette.wainganga }} />
         </span>
       ),
     },
@@ -115,26 +112,32 @@ export function LayerControlDeck({
   ];
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[4px] border border-line bg-surface-muted px-3.5 py-2 text-xs">
-      <span className="w-full font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted sm:w-auto">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="mr-1 w-full text-xs font-medium text-ink-muted sm:w-auto">
         Active Layers
       </span>
-      {controls.map(({ key, label, swatch }) => (
-        <label
-          key={key}
-          className="inline-flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-[3px] px-2 transition-colors hover:bg-surface-hover lg:min-h-9"
-        >
-          <input
-            type="checkbox"
-            checked={visibility[key]}
-            onChange={() => onToggle(key)}
-            className="h-4 w-4 rounded-[2px] border-line-strong accent-[var(--accent)]"
-          />
-          {swatch}
-          <span className="text-ink">{label}</span>
-        </label>
-      ))}
+      {controls.map(({ key, label, swatch }) => {
+        const active = visibility[key];
+        return (
+          <label
+            key={key}
+            className={`inline-flex min-h-10 cursor-pointer select-none items-center gap-2 rounded-full border px-3 py-1 transition-colors lg:min-h-8 ${
+              active
+                ? "border-line-strong bg-surface-raised text-ink shadow-sm"
+                : "border-transparent bg-surface-muted/70 text-ink-muted hover:border-line hover:text-ink"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={active}
+              onChange={() => onToggle(key)}
+              className="h-3.5 w-3.5 rounded border-line-strong accent-[var(--accent)]"
+            />
+            {swatch}
+            <span>{label}</span>
+          </label>
+        );
+      })}
     </div>
   );
 }
-

@@ -22,7 +22,8 @@
 
 ### 1.3 Visual Direction, Logo & Iconography
 - **Visual Direction:** *Tactical Cartographic Instrument* — crisp 1px hairlines, layered slate/charcoal tonal surfaces, high-legibility geometric sans-serif paired with tabular monospace telemetry, and restrained topographic contour motifs grounded in Chandrapur's Wardha–Wainganga–Pranhita confluence.
-- **Brand Mark:** A geometric **Confluence Beacon** mark (`24×24` vector grid): an octagonal/shielded watershed frame enclosing two converging river vectors meeting a verified node—rendered in crisp 1.5px strokes (`currentColor` + `--accent`). Avoid generic shields with lightning bolts or AI sparkles.
+- **Brand Mark & Lockup:** The approved **SentinelAI Shield Emblem** (`apps/web/src/components/SentinelLogo.tsx` and [`apps/web/public/favicon.svg`](apps/web/public/favicon.svg)): a dark navy (`#0B192C`, light surfaces) or crisp white (`#FFFFFF`, dark/reversed lockups) shield housing orange-amber signal waves & upward directional delta (`#FF5722` → `#FFA000`) over cyan river-contour ribbons (`#00B4D8`), paired with the `Sentinel` + `AI` (`#FF5722`) wordmark and **AI-Powered Disaster Management Platform** tagline.
+- **Core Functional Pillars:** **`PREDICT`** (`#FF5722` → `/predictions`), **`VISUALIZE`** (`#00B4D8` → `/digital-twin`), **`COORDINATE`** (`#0B192C` → `/operations`), and **`RESPOND`** (`#FFA000` → `/assignments`).
 - **Iconography Standard:** Single coherent **1.5px–1.6px stroke** geometric icon system (`20×20` / `24×24` viewBox, `strokeLinecap="round"`, `strokeLinejoin="round"`). Built around the existing custom SVG icon set in `apps/web/src/components/Icons.tsx`, expandable via **Keyline Icons** or **Hugeicons / Lucide** stroke-matched icons and optional **Morphicons** state transitions (e.g., chevron/menu/layer toggles). Never mix filled 3D icons with thin-stroke technical icons.
 
 ### 1.4 Colour & Typography Philosophy
@@ -50,39 +51,40 @@ SentinelAI is a **mission-critical disaster command interface**, positioned deli
 
 ## 3. Colour System
 
-SentinelAI defines two complete themes:
-1. **Control-Room Dark Theme (Primary Default for 24/7 Operations):** Low eye-strain deep marine-slate (`#0B1014` canvas) calibrated for dark dispatch rooms and night shifts, avoiding pure `#000000` OLED smearing or neon saturation.
-2. **Daylight Operational Light Theme (Secondary Field/Print Mode):** Warm mineral stone (`#F4F2EC` canvas) preserving `docs/DESIGN.md`'s low-glare daylight readability without sterile `#FFFFFF` glare.
+SentinelAI defines two complete themes grounded in Warm Ivory and Warm Charcoal architectural minimalism:
+1. **Warm Charcoal Dark Theme (Primary Default for 24/7 Operations):** Deep organic charcoal (`#151713` canvas, `#1C1F19` primary surface, `#242820` raised surface) with soft ivory typography (`#ECEAE1`) and muted ocean-cyan accents (`#83B6C8`).
+2. **Warm Ivory Light Theme (Secondary Daylight / Editorial Mode):** Warm ivory canvas (`#F4F0E6`), soft parchment surfaces (`#FFFCF5` / `#FFFDF8`), warm-grey hairlines (`#D8D0C1`), deep charcoal ink (`#252820`), and muted ocean-blue interaction accents (`#245C72`).
 
 All foreground/background pairs below are verified to meet or exceed **WCAG 2.2 AA** (`>= 4.5:1` normal text, `>= 3.0:1` UI graphics).
 
 ### 3.1 Core Surface, Ink & Brand Tokens
 
-| Token Role | CSS Variable | Control-Room Dark (Primary) | Daylight Operational Light | Usage & Verified Contrast |
+| Token Role | CSS Variable | Warm Charcoal Dark (`#151713`) | Warm Ivory Light (`#F4F0E6`) | Usage |
 |---|---|---|---|---|
-| Page Canvas | `--bg` | `#0B1014` | `#F4F2EC` | App shell backdrop |
-| Primary Surface | `--surface` | `#11181E` | `#FAF9F5` | Sidebars, headers, primary panels |
-| Raised Surface | `--surface-raised` | `#172028` | `#FFFFFF` | Modals, popovers, selected inspector cards |
-| Inset / Muted Surface | `--surface-muted` | `#0E1419` | `#EAE6DC` | Inputs, table headers, recessed wells |
-| Interactive Hover Surface | `--surface-hover` | `#1D2832` | `#E3DED2` | Row/button hover fill |
-| Primary Ink | `--fg` | `#F1F4F6` | `#141A1F` | Headings, primary data (`16.20:1` dark / `16.65:1` light on `--surface`) |
-| Muted Ink | `--fg-muted` | `#9AA8B4` | `#525E66` | Labels, secondary copy (`7.36:1` dark / `6.32:1` light on `--surface`) |
-| Subtle Border | `--border` | `#23303B` | `#D7D1C5` | Panel hairlines, table dividers |
-| Strong Border | `--border-strong` | `#354756` | `#B5ADA0` | Interactive input borders, active dividers |
-| Brand / Operational Accent | `--accent` | `#38BDF8` | `#0E4C63` | Active nav, primary CTA, selected polygon |
-| Accent Hover / Strong | `--accent-strong` | `#7DD3FC` | `#093647` | CTA hover state |
-| Accent Foreground | `--accent-fg` | `#06161C` | `#FFFFFF` | Text on `--accent` (`8.60:1` dark / `9.41:1` light) |
-| Keyboard Focus Ring | `--focus` | `#7DD3FC` | `#1D4ED8` | `2px` solid focus outline (`offset: 2px`) |
+| Page Canvas | `--bg` | `#151713` | `#F4F0E6` | App shell backdrop |
+| Primary Surface | `--surface` | `#1C1F19` | `#FFFCF5` | Sidebars, headers, primary surfaces |
+| Raised Surface | `--surface-raised` | `#242820` | `#FFFDF8` | Modals, popovers, selected inspector cards |
+| Inset / Muted Surface | `--surface-muted` | `#1A1D17` | `#EAE4D8` | Inputs, recessed wells |
+| Interactive Hover Surface | `--surface-hover` | `#2B3027` | `#E5DED1` | Row/button hover fill |
+| Primary Ink | `--fg` | `#ECEAE1` | `#252820` | Headings, primary copy |
+| Muted Ink | `--fg-muted` | `#A6A69A` | `#62675F` | Labels, secondary copy |
+| Subtle Border | `--border` | `#34382F` | `#D8D0C1` | Panel hairlines, row dividers |
+| Strong Border | `--border-strong` | `#4B5045` | `#B9B09F` | Active controls, focusable borders |
+| Interaction Accent | `--accent` | `#83B6C8` | `#245C72` | Active nav indicator, primary CTA, selected node |
+| Accent Hover / Strong | `--accent-strong` | `#A1C8D5` | `#19495D` | CTA hover state |
+| Accent Foreground | `--accent-fg` | `#142127` | `#FFFFFF` | Text on `--accent` |
+| Keyboard Focus Ring | `--focus` | `#A1C8D5` | `#245C72` | `2px` solid focus outline (`offset: 2px`) |
 
 ### 3.2 Semantic Status & Epistemic Provenance Tokens
 
 | Semantic Role | CSS Variable Set | Dark Theme (`bg` / `border` / `fg`) | Light Theme (`bg` / `border` / `fg`) | Strict Rule |
 |---|---|---|---|---|
-| **Danger / Critical** | `--danger-*` | `#2A1215` / `#EF4444` / `#FECACA` (`12.14:1`) | `#FEF2F2` / `#B91C1C` / `#7F1D1D` (`9.16:1`) | **STRICTLY RESERVED** for Danger Level (DL) breaches, critical flood severity, failed readiness, and destructive actions |
-| **Warning / Unverified** | `--warn-*` | `#261B0D` / `#F59E0B` / `#FDE68A` (`13.54:1`) | `#FFFBEB` / `#B45309` / `#78350F` (`8.75:1`) | Warning Level (WL), stale feeds, `LLM-04` unconfirmed AI, `unverified_location` / `unreconciled` items, 112 boundary notice |
-| **Verified / Safe / OK** | `--ok-*` | `#0F241B` / `#10B981` / `#A7F3D0` (`12.71:1`) | `#F0FDF4` / `#15803D` / `#14532D` (`8.70:1`) | `OFC-05` officer verified, confirmed LGD, operational backend/PostGIS, verified shelters (Phase 2+) |
-| **Info / Forecast / Model** | `--info-*` | `#0F2230` / `#38BDF8` / `#BAE6FD` (`12.25:1`) | `#F0F9FF` / `#0369A1` / `#0C4A6E` (`8.87:1`) | `SRC-01` forecasts, `MDL-02` model estimates, informational callouts |
-| **Neutral / Baseline** | `--neutral-*` | `#172028` / `#64748B` / `#CBD5E1` | `#F1EFE9` / `#64748B` / `#334155` | `BLN-03` baseline rules, inactive/roadmap badges |
+| **Danger / Critical** | `--danger-*` | `#2E1818` / `#C95248` / `#F6B6AE` | `#FDF0EE` / `#B9382C` / `#781E17` | **STRICTLY RESERVED** for Danger Level (DL) breaches, critical flood severity, failed readiness, and destructive actions |
+| **Warning / Unverified** | `--warn-*` | `#292114` / `#C48A2B` / `#F5D28B` | `#FDF7E7` / `#B7791F` / `#6F440B` | Warning Level (WL), stale feeds, `LLM-04` unconfirmed AI, `unverified_location` / `unreconciled` items, 112 boundary notice |
+| **Verified / Safe / OK** | `--ok-*` | `#18291E` / `#3D8B5B` / `#A8DFBA` | `#EFF7F0` / `#2E7D4F` / `#18492E` | `OFC-05` officer verified, confirmed LGD, operational backend/PostGIS, verified shelters |
+| **Info / Forecast** | `--info-*` | `#16252B` / `#5A97AD` / `#BCE0EC` | `#EFF5F8` / `#245C72` / `#153F50` | `SRC-01` forecasts, informational callouts |
+| **Model Estimate (Violet)** | `--model-*` | `#221C2C` / `#8F70C4` / `#D6C6F4` | `#F4F0FA` / `#6D4AA8` / `#472B78` | `MDL-02` event-specific ML impact estimates |
+| **Neutral / Baseline** | `--neutral-*` | `#242820` / `#6F7368` / `#D2D0C5` | `#EAE4D8` / `#76756B` / `#3B3E36` | `BLN-03` baseline rules, inactive/roadmap badges |
 
 ### 3.3 Disaster Severity Scale (5-Tier Non-Ambiguous Ramp)
 Never rely on hue alone; every severity tier pairs color + monotonic icon/badge + explicit text code:

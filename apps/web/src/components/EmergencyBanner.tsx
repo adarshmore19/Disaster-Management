@@ -16,23 +16,23 @@ export function EmergencyBanner({
     <aside
       role="region"
       aria-label="Emergency and operational boundary notice"
-      className="border-b border-warn-border bg-warn-bg px-4 py-2 text-xs text-warn-fg"
+      className="border-b border-warn-border/45 bg-warn-bg px-4 py-2 text-xs text-warn-fg sm:px-6"
     >
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="flex flex-wrap items-center gap-2 font-medium">
+      <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="flex flex-wrap items-center gap-2.5 font-medium">
           <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 text-warn-border" />
-          <span className="inline-flex items-center rounded-[2px] border border-warn-border bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-warn-fg">
+          <span className="inline-flex items-center rounded-full border border-warn-border/50 bg-surface-raised px-2 py-0.5 text-[11px] font-semibold tracking-wide text-warn-fg">
             {operationalMode === "simulation" ? "Unmonitored Prototype" : "Pilot Decision Support"}
           </span>
           <span>
             Not an official public warning or dispatch system. Direct real emergencies to{" "}
-            <strong className="font-bold underline decoration-warn-border underline-offset-2">
+            <strong className="font-semibold underline decoration-warn-border/70 underline-offset-2">
               India Emergency {emergencyNumber}
             </strong>
             .
           </span>
         </p>
-        <p className="text-[11px] opacity-90">
+        <p className="text-xs text-warn-fg/85">
           Human officers retain all priority, evacuation, and route-safety decisions.
         </p>
       </div>

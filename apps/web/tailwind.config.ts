@@ -58,6 +58,11 @@ const config: Config = {
           border: "var(--info-border)",
           fg: "var(--info-fg)",
         },
+        model: {
+          bg: "var(--model-bg)",
+          border: "var(--model-border)",
+          fg: "var(--model-fg)",
+        },
         neutral: {
           bg: "var(--neutral-bg)",
           border: "var(--neutral-border)",

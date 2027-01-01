@@ -124,24 +124,24 @@ export function PredictionConsoleView() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
-      className="space-y-6"
+      className="space-y-8"
     >
       {/* Header & Operational Guardrail Strip */}
-      <section className="rounded-[6px] border border-line bg-surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-muted">
+      <section className="border-b border-line pb-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted">
               <span>Event-Specific Flood Impact Prediction</span>
               <span aria-hidden="true">·</span>
-              <span>Schema: {readiness?.feature_schema_version ?? "phase_b_v1"}</span>
+              <span className="font-mono">Schema: {readiness?.feature_schema_version ?? "phase_b_v1"}</span>
             </div>
-            <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-[1.75rem]">
               Predictive ML Readiness, Calibration & Locality Impact Triage
             </h2>
-            <p className="max-w-3xl text-xs leading-relaxed text-ink-muted">
+            <p className="max-w-[65ch] text-sm leading-relaxed text-ink-muted">
               Estimates relative event-specific impact scores from pre-cutoff hydrometeorological
               observations, Rust-computed D8 HAND terrain metrics, and ESA WorldCover exposure.
               Requires human officer review; scores never issue autonomous evacuation orders.
@@ -151,7 +151,7 @@ export function PredictionConsoleView() {
             type="button"
             onClick={() => void loadOverview()}
             disabled={loading}
-            className="inline-flex min-h-[38px] items-center gap-2 rounded-[4px] border border-line bg-surface-raised px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong disabled:opacity-60"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-line-strong bg-surface-raised px-3.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover disabled:opacity-60"
           >
             <RefreshIcon className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh Audit
@@ -161,7 +161,7 @@ export function PredictionConsoleView() {
         {error && (
           <div
             role="alert"
-            className="mt-4 rounded-[4px] border border-danger-border bg-danger-bg px-3.5 py-2.5 text-xs text-danger-fg"
+            className="mt-4 rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-xs text-danger-fg"
           >
             {error}
           </div>
@@ -170,23 +170,21 @@ export function PredictionConsoleView() {
 
       {/* Live Empirical Readiness KPI Strip */}
       {loading && !readiness ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
           {[0, 1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="h-28 animate-pulse rounded-[6px] border border-line bg-surface p-4"
-            />
+            <div key={idx} className="h-24 animate-pulse rounded-xl bg-surface-muted p-4" />
           ))}
         </div>
       ) : readiness ? (
-        <section aria-label="ML Dataset Readiness Metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-[6px] border border-line bg-surface p-4">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-              ML Training Status
-            </p>
-            <div className="mt-2 flex items-center gap-2">
+        <section
+          aria-label="ML Dataset Readiness Metrics"
+          className="grid gap-6 border-b border-line pb-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-line"
+        >
+          <div className="lg:pr-6">
+            <p className="text-xs font-medium text-ink-muted">ML Training Status</p>
+            <div className="mt-2.5 flex items-center gap-2">
               <span
-                className={`rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${
                   readiness.can_train_supervised_model
                     ? "border-ok-border bg-ok-bg text-ok-fg"
                     : "border-warn-border bg-warn-bg text-warn-fg"
@@ -195,53 +193,47 @@ export function PredictionConsoleView() {
                 {readiness.status}
               </span>
             </div>
-            <p className="mt-2 text-xs text-ink-muted">
+            <p className="mt-2 text-xs leading-relaxed text-ink-muted">
               Supervised ML trains only on verified village-level labels.
             </p>
           </div>
 
-          <div className="rounded-[6px] border border-line bg-surface p-4">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-              Terrain & Rust D8 HAND
-            </p>
+          <div className="lg:px-6">
+            <p className="text-xs font-medium text-ink-muted">Terrain &amp; Rust D8 HAND</p>
             <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
               {readiness.localities_with_hand.toLocaleString()}
-              <span className="ml-1 text-xs font-normal text-ink-muted">
+              <span className="ml-1.5 text-xs font-normal text-ink-muted">
                 / {readiness.localities_total.toLocaleString()}
               </span>
             </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Chandrapur localities with DEM, HAND, slope & WorldCover features
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              Chandrapur localities with DEM, HAND, slope &amp; WorldCover features
             </p>
           </div>
 
-          <div className="rounded-[6px] border border-line bg-surface p-4">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-              Verified Labels & Events
-            </p>
+          <div className="lg:px-6">
+            <p className="text-xs font-medium text-ink-muted">Verified Labels &amp; Events</p>
             <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
               {(
                 (readiness.label_counts.confirmed_affected ?? 0) +
                 (readiness.label_counts.confirmed_unaffected ?? 0)
               ).toLocaleString()}
             </p>
-            <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
+            <p className="mt-1.5 font-mono text-xs tabular-nums text-ink-muted">
               Aff: {readiness.label_counts.confirmed_affected ?? 0} · Unaff:{" "}
               {readiness.label_counts.confirmed_unaffected ?? 0} · Unk:{" "}
               {readiness.label_counts.unknown ?? 0}
             </p>
           </div>
 
-          <div className="rounded-[6px] border border-line bg-surface p-4">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-              Pre-Cutoff Hydromet Feeds
-            </p>
+          <div className="lg:pl-6">
+            <p className="text-xs font-medium text-ink-muted">Pre-Cutoff Hydromet Feeds</p>
             <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
               {(
                 readiness.weather_observations_total + readiness.hydrological_observations_total
               ).toLocaleString()}
             </p>
-            <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
+            <p className="mt-1.5 font-mono text-xs tabular-nums text-ink-muted">
               Rain: {readiness.weather_observations_total} · Gauge:{" "}
               {readiness.hydrological_observations_total} · SAR: {readiness.satellite_scenes_total}
             </p>

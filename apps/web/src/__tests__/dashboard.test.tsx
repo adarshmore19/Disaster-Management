@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import HomePage from "@/app/page";
 
@@ -62,6 +62,23 @@ describe("HomePage SentinelAI operations overview", () => {
     expect(
       screen.getByText(/Which villages or wards need attention, in what order, and why\?/i)
     ).toBeInTheDocument();
+    const pillars = within(screen.getByRole("region", { name: /Core Functional Pillars/i }));
+    expect(pillars.getByRole("link", { name: /^PREDICT\b/ })).toHaveAttribute(
+      "href",
+      "/predictions"
+    );
+    expect(pillars.getByRole("link", { name: /^VISUALIZE\b/ })).toHaveAttribute(
+      "href",
+      "/digital-twin"
+    );
+    expect(pillars.getByRole("link", { name: /^COORDINATE\b/ })).toHaveAttribute(
+      "href",
+      "/operations"
+    );
+    expect(pillars.getByRole("link", { name: /^RESPOND\b/ })).toHaveAttribute(
+      "href",
+      "/assignments"
+    );
 
     await waitFor(() => {
       expect(screen.getByText("Operational")).toBeInTheDocument();

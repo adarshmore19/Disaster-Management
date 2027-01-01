@@ -197,32 +197,32 @@ export function DigitalTwinConsoleView() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: MOTION_DURATION.base, ease: MOTION_EASE_OUT_EXPO }}
-      className="space-y-5"
+      className="space-y-8"
     >
       {/* Top Command Header & Overlay Mode Switcher */}
-      <section className="rounded-[6px] border border-line bg-surface p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-muted">
+      <section className="border-b border-line pb-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted">
               <span>Chandrapur Flood Digital Twin</span>
               <span aria-hidden="true">·</span>
-              <span>Storage: {twinState?.storage_crs ?? "EPSG:32644"}</span>
+              <span className="font-mono">Storage: {twinState?.storage_crs ?? "EPSG:32644"}</span>
               <span aria-hidden="true">·</span>
-              <span>Render: {twinState?.output_crs ?? "EPSG:4326"}</span>
+              <span className="font-mono">Render: {twinState?.output_crs ?? "EPSG:4326"}</span>
             </div>
-            <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-[1.75rem]">
               Spatial Evidence, Rust D8 HAND Relief & Hydraulic Readiness
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div
               role="group"
               aria-label="Map overlay evidence mode"
-              className="inline-flex rounded-[4px] border border-line bg-surface-muted p-0.5"
+              className="inline-flex max-w-full flex-wrap rounded-lg border border-line bg-surface-muted p-0.5"
             >
               {(
                 [
@@ -235,9 +235,9 @@ export function DigitalTwinConsoleView() {
                   key={mode.id}
                   type="button"
                   onClick={() => setColorMode(mode.id)}
-                  className={`rounded-[3px] px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                     colorMode === mode.id
-                      ? "bg-surface-raised text-ink shadow-sm"
+                      ? "bg-surface-raised text-ink shadow-sm ring-1 ring-line-strong"
                       : "text-ink-muted hover:text-ink"
                   }`}
                 >
@@ -250,7 +250,7 @@ export function DigitalTwinConsoleView() {
               type="button"
               onClick={() => void loadTwinWorkspace()}
               disabled={loading}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] border border-line bg-surface-raised px-2.5 text-xs font-medium text-ink hover:border-line-strong"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface-raised px-3 text-xs font-medium text-ink hover:bg-surface-hover disabled:opacity-60"
             >
               <RefreshIcon className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               Sync
@@ -269,9 +269,9 @@ export function DigitalTwinConsoleView() {
       </section>
 
       {/* Main 3-Column Digital Twin Workspace: Layer Catalog | MapLibre | Locality Dossier */}
-      <section className="grid gap-4 lg:grid-cols-12">
+      <section className="grid min-w-0 gap-4 lg:grid-cols-12">
         {/* Left Rail: 12-Layer Provenance & Visibility Registry */}
-        <aside className="rounded-[6px] border border-line bg-surface p-4 lg:col-span-3 space-y-3">
+        <aside className="min-w-0 rounded-xl border border-line bg-surface p-4 lg:col-span-3 space-y-3">
           <div className="flex items-center justify-between border-b border-line pb-2">
             <div className="flex items-center gap-1.5">
               <MapLayersIcon className="h-4 w-4 text-accent" />
@@ -380,7 +380,7 @@ export function DigitalTwinConsoleView() {
         </aside>
 
         {/* Center Canvas: Interactive MapLibre Digital Twin */}
-        <div className="space-y-3 lg:col-span-6">
+        <div className="min-w-0 space-y-3 lg:col-span-6">
           <DigitalTwinMapCanvas
             districts={districts}
             overlay={overlay}
@@ -440,7 +440,7 @@ export function DigitalTwinConsoleView() {
         </div>
 
         {/* Right Rail: Locality Twin Dossier Inspector */}
-        <aside className="rounded-[6px] border border-line bg-surface p-4 lg:col-span-3 space-y-3">
+        <aside className="min-w-0 rounded-xl border border-line bg-surface p-4 lg:col-span-3 space-y-3">
           {selectedOpsFeature && (
             <div className="rounded-[4px] border border-accent/40 bg-accent/5 p-3 space-y-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
@@ -595,8 +595,8 @@ export function DigitalTwinConsoleView() {
       </section>
 
       {/* Bottom Event Timeline & Hydraulic Simulation Boundary Notice */}
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
+      <section className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="min-w-0 rounded-xl border border-line bg-surface p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-ink">Event Observation Timeline</h3>
             <select
@@ -636,15 +636,15 @@ export function DigitalTwinConsoleView() {
           )}
         </div>
 
-        <div className="rounded-[6px] border border-line bg-surface p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 rounded-xl border border-line bg-surface p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <AlertTriangleIcon className="h-4 w-4 text-warn-fg" />
+              <AlertTriangleIcon className="h-4 w-4 shrink-0 text-warn-fg" />
               <h3 className="text-sm font-semibold text-ink">
                 Hydrodynamic Simulation Boundary Status
               </h3>
             </div>
-            <span className="rounded-[2px] border border-warn-border bg-warn-bg px-1.5 py-0.5 font-mono text-[10px] uppercase text-warn-fg">
+            <span className="max-w-full break-all rounded-full border border-warn-border bg-warn-bg px-2.5 py-0.5 font-mono text-[10px] uppercase text-warn-fg">
               {twinState?.hydraulic_readiness.status ?? "blocked_missing_hydraulic_inputs"}
             </span>
           </div>

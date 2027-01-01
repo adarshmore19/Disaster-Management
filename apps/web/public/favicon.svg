@@ -1,18 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="7" fill="#0B111A" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="shield-top" x1="12" y1="8" x2="52" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5722" />
+      <stop offset="55%" stop-color="#FFA000" />
+      <stop offset="100%" stop-color="#FFB300" />
+    </linearGradient>
+    <linearGradient id="shield-bottom" x1="14" y1="30" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5722" />
+      <stop offset="42%" stop-color="#00B4D8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+    <linearGradient id="signal-flow" x1="13" y1="15" x2="45" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5722" />
+      <stop offset="100%" stop-color="#FFA000" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#0B192C" />
+  <!-- Shield frame: crisp warm top fading cleanly to hydro cyan lower keel -->
   <path
-    d="M6 19.5C9.2 16 12.2 16 15.5 19.5C18.8 23 22 23 26 19"
+    d="M12 16.5L32 8.5L52 16.5V31.5C52 34.4 51.4 37.1 50.3 39.6"
+    stroke="url(#shield-top)"
+    stroke-width="3.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M12 16.5V31.5C12 43.8 20.6 52.1 32 56.2C40.7 53 47.4 47 50.3 39.6"
+    stroke="url(#shield-bottom)"
+    stroke-width="3.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Radar arcs + left incoming orange crest -->
+  <path
+    d="M21 23C26.4 17.6 37.6 17.6 43 23"
+    stroke="url(#signal-flow)"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+  <path
+    d="M25.3 27.6C29 24.1 35 24.1 38.7 27.6"
+    stroke="#FFA000"
+    stroke-width="2.9"
+    stroke-linecap="round"
+  />
+  <path
+    d="M14.5 21.8C18.6 26.9 23.4 30.8 28.1 33.1"
+    stroke="#FF5722"
+    stroke-width="3.1"
+    stroke-linecap="round"
+  />
+  <!-- Center upward SentinelAI delta pointer -->
+  <path d="M32 27.6L37.9 39.4L32 36.7L26.1 39.4L32 27.6Z" fill="url(#signal-flow)" />
+  <!-- Cyan river contour ribbons -->
+  <path
+    d="M19.2 44.3C24.8 39.1 30.7 39.8 36.2 45C40.3 48.8 44.5 47 49 39.4"
+    stroke="#00B4D8"
+    stroke-width="3.4"
+    stroke-linecap="round"
+  />
+  <path
+    d="M24 49.6C28.8 45.7 33.7 46.5 38.6 50.8"
     stroke="#38BDF8"
-    stroke-width="2.5"
+    stroke-width="2.4"
     stroke-linecap="round"
   />
   <path
-    d="M6 13C9.2 9.5 12.2 9.5 15.5 13C18.8 16.5 22 16.5 26 12.5"
-    stroke="#0EA5E9"
-    stroke-opacity="0.7"
-    stroke-width="2"
+    d="M37 34.4C42 32.7 46 33.5 49.8 30.2"
+    stroke="#00B4D8"
+    stroke-width="2.3"
     stroke-linecap="round"
   />
-  <circle cx="24" cy="9" r="2.5" fill="#F59E0B" />
 </svg>
-
