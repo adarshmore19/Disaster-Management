@@ -1,4 +1,5 @@
 import React, { useId } from "react";
+import Image from "next/image";
 import { BRAND_CONFIG } from "@/lib/brand";
 
 interface SentinelShieldMarkProps {
@@ -18,86 +19,18 @@ export function SentinelShieldMark({
 }: SentinelShieldMarkProps) {
   const uid = useId().replace(/:/g, "");
   const orangeGradId = `sentinel-orange-${uid}`;
-  const topGradId = `sentinel-top-${uid}`;
-  const bottomGradId = `sentinel-bottom-${uid}`;
 
   if (variant === "app-icon") {
     return (
-      <svg
-        viewBox="0 0 64 64"
-        fill="none"
+      <Image
+        src="/favicon.png"
+        alt=""
         aria-hidden="true"
-        className={className}
-      >
-        <defs>
-          <linearGradient id={topGradId} x1="12" y1="8" x2="52" y2="34" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF5722" />
-            <stop offset="55%" stopColor="#FFA000" />
-            <stop offset="100%" stopColor="#FFB300" />
-          </linearGradient>
-          <linearGradient id={bottomGradId} x1="14" y1="30" x2="52" y2="56" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF5722" />
-            <stop offset="42%" stopColor="#00B4D8" />
-            <stop offset="100%" stopColor="#0284C7" />
-          </linearGradient>
-          <linearGradient id={orangeGradId} x1="13" y1="15" x2="45" y2="38" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF5722" />
-            <stop offset="100%" stopColor="#FFA000" />
-          </linearGradient>
-        </defs>
-        <rect width="64" height="64" rx="15" fill="#0B192C" />
-        <path
-          d="M12 16.5L32 8.5L52 16.5V31.5C52 34.4 51.4 37.1 50.3 39.6"
-          stroke={`url(#${topGradId})`}
-          strokeWidth={3.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M12 16.5V31.5C12 43.8 20.6 52.1 32 56.2C40.7 53 47.4 47 50.3 39.6"
-          stroke={`url(#${bottomGradId})`}
-          strokeWidth={3.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M21 23C26.4 17.6 37.6 17.6 43 23"
-          stroke={`url(#${orangeGradId})`}
-          strokeWidth={3.2}
-          strokeLinecap="round"
-        />
-        <path
-          d="M25.3 27.6C29 24.1 35 24.1 38.7 27.6"
-          stroke="#FFA000"
-          strokeWidth={2.9}
-          strokeLinecap="round"
-        />
-        <path
-          d="M14.5 21.8C18.6 26.9 23.4 30.8 28.1 33.1"
-          stroke="#FF5722"
-          strokeWidth={3.1}
-          strokeLinecap="round"
-        />
-        <path d="M32 27.6L37.9 39.4L32 36.7L26.1 39.4L32 27.6Z" fill={`url(#${orangeGradId})`} />
-        <path
-          d="M19.2 44.3C24.8 39.1 30.7 39.8 36.2 45C40.3 48.8 44.5 47 49 39.4"
-          stroke="#00B4D8"
-          strokeWidth={3.4}
-          strokeLinecap="round"
-        />
-        <path
-          d="M24 49.6C28.8 45.7 33.7 46.5 38.6 50.8"
-          stroke="#38BDF8"
-          strokeWidth={2.4}
-          strokeLinecap="round"
-        />
-        <path
-          d="M37 34.4C42 32.7 46 33.5 49.8 30.2"
-          stroke="#00B4D8"
-          strokeWidth={2.3}
-          strokeLinecap="round"
-        />
-      </svg>
+        width={36}
+        height={36}
+        unoptimized
+        className={`rounded-lg object-contain ${className}`}
+      />
     );
   }
 

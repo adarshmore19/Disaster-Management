@@ -64,7 +64,7 @@ test.describe("SentinelAI Website End-to-End QA", () => {
 
     // Verify theme-matched SVG cursor system & favicon assets resolve and bind properly
     for (const asset of [
-      "/favicon.svg",
+      "/favicon.png",
       "/cursors/sentinel-dark.svg",
       "/cursors/sentinel-dark-hover.svg",
       "/cursors/sentinel-dark-crosshair.svg",
