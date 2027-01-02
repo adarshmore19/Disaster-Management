@@ -148,7 +148,7 @@ function validateWithSchema<T>(raw: unknown, schema: z.ZodTypeAny): T {
   return raw as T;
 }
 
-async function getJson<T>(
+export async function getJson<T>(
   path: string,
   baseUrl?: string,
   signal?: AbortSignal,
@@ -220,7 +220,7 @@ async function mutateJson<TReq, TRes>(
   return schema ? validateWithSchema<TRes>(json, schema) : (json as TRes);
 }
 
-async function postJson<TReq, TRes>(
+export async function postJson<TReq, TRes>(
   path: string,
   payload: TReq,
   baseUrl?: string,
@@ -664,9 +664,11 @@ export async function createStaffUser(
 
 export async function fetchOperationsOverview(
   baseUrl?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  stateCode?: string
 ): Promise<OperationsOverviewResponse> {
-  return getJson<OperationsOverviewResponse>("/api/v1/operations/overview", baseUrl, signal);
+  const qs = stateCode ? `?state_code=${encodeURIComponent(stateCode)}` : "";
+  return getJson<OperationsOverviewResponse>(`/api/v1/operations/overview${qs}`, baseUrl, signal);
 }
 
 export async function fetchAuditEvents(
@@ -717,6 +719,22 @@ export async function createIncident(
   baseUrl?: string
 ): Promise<IncidentDetailResponse> {
   return postJson("/api/v1/incidents", payload, baseUrl);
+}
+
+export async function submitPublicCitizenReport(
+  payload: {
+    title: string;
+    description: string;
+    category: string;
+    hazard_type?: string;
+    severity?: "low" | "moderate" | "high";
+    lon?: number;
+    lat?: number;
+    evidence_references?: string[];
+  },
+  baseUrl?: string
+): Promise<IncidentDetailResponse> {
+  return postJson("/api/v1/incidents/public-report", payload, baseUrl);
 }
 
 export async function updateIncident(

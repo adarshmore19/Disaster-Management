@@ -62,21 +62,36 @@ ASSIGNMENT_TRANSITIONS: dict[str, set[str]] = {
 }
 
 
-def _serialize_resource(res: ResponseResource, *, geojson_str: str | None) -> ResourceItem:
+def _serialize_resource(
+    res: ResponseResource,
+    *,
+    geojson_str: str | None,
+    include_private: bool = True,
+) -> ResourceItem:
     return ResourceItem(
         id=str(res.id),
         name=res.name,
         category=res.category,
         quantity=res.quantity,
         unit=res.unit,
-        current_location_text=res.current_location_text,
+        current_location_text=(
+            res.current_location_text
+            if include_private
+            else (
+                "District public pool summary (staging location restricted)"
+                if res.current_location_text
+                else None
+            )
+        ),
         locality_id=res.locality_id,
-        geometry=json.loads(geojson_str) if geojson_str else None,
+        geometry=(json.loads(geojson_str) if geojson_str else None) if include_private else None,
         availability_status=res.availability_status,
         responsible_organization=res.responsible_organization,
         assigned_incident_id=str(res.assigned_incident_id) if res.assigned_incident_id else None,
         assigned_responder_id=(
-            str(res.assigned_responder_id) if res.assigned_responder_id else None
+            str(res.assigned_responder_id)
+            if (res.assigned_responder_id and include_private)
+            else None
         ),
         is_test_data=res.is_test_data,
         version=res.version,
@@ -135,20 +150,25 @@ def create_resource(
     return get_resource_detail(db, res.id)
 
 
-def get_resource_detail(db: Session, resource_id: uuid.UUID) -> ResourceDetailResponse:
+def get_resource_detail(
+    db: Session, resource_id: uuid.UUID, *, actor: ActorContext | None = None
+) -> ResourceDetailResponse:
+    is_public = actor is not None and actor.role == "public_viewer"
     row = db.execute(
         select(ResponseResource, geojson_col_expr(ResponseResource.geom).label("geojson")).where(
             ResponseResource.id == resource_id
         )
     ).first()
-    if row is None:
+    if row is None or (is_public and row.ResponseResource.is_test_data):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found.")
     hist = db.scalars(
         select(ResourceHistory)
         .where(ResourceHistory.resource_id == resource_id)
         .order_by(ResourceHistory.created_at.asc())
     ).all()
-    base = _serialize_resource(row.ResponseResource, geojson_str=row.geojson)
+    base = _serialize_resource(
+        row.ResponseResource, geojson_str=row.geojson, include_private=not is_public
+    )
     return ResourceDetailResponse(
         **base.model_dump(),
         history=[
@@ -158,8 +178,8 @@ def get_resource_detail(db: Session, resource_id: uuid.UUID) -> ResourceDetailRe
                 previous_status=h.previous_status,
                 new_status=h.new_status,
                 incident_id=str(h.incident_id) if h.incident_id else None,
-                actor_id=h.actor_id,
-                note=h.note,
+                actor_id=h.actor_id if not is_public else "operations_staff",
+                note=h.note if not is_public else None,
                 created_at=h.created_at,
             )
             for h in hist
@@ -170,6 +190,7 @@ def get_resource_detail(db: Session, resource_id: uuid.UUID) -> ResourceDetailRe
 def list_resources(
     db: Session,
     *,
+    actor: ActorContext | None = None,
     availability_filter: str | None = None,
     category_filter: str | None = None,
     search: str | None = None,
@@ -177,8 +198,9 @@ def list_resources(
     limit: int = 50,
     offset: int = 0,
 ) -> ResourceListResponse:
+    is_public = actor is not None and actor.role == "public_viewer"
     stmt = select(ResponseResource, geojson_col_expr(ResponseResource.geom).label("geojson"))
-    if not include_test_data:
+    if not include_test_data or is_public:
         stmt = stmt.where(ResponseResource.is_test_data.is_(False))
     if availability_filter:
         stmt = stmt.where(ResponseResource.availability_status == availability_filter)
@@ -193,7 +215,12 @@ def list_resources(
     total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
     rows = db.execute(stmt.order_by(ResponseResource.name.asc()).limit(limit).offset(offset)).all()
     return ResourceListResponse(
-        items=[_serialize_resource(r.ResponseResource, geojson_str=r.geojson) for r in rows],
+        items=[
+            _serialize_resource(
+                r.ResponseResource, geojson_str=r.geojson, include_private=not is_public
+            )
+            for r in rows
+        ],
         pagination=PaginationMeta(total=total, limit=limit, offset=offset),
     )
 
@@ -378,7 +405,25 @@ def release_resource(
     return get_resource_detail(db, res.id)
 
 
-def resources_geojson(db: Session, *, include_test_data: bool = False) -> dict[str, Any]:
+def resources_geojson(
+    db: Session,
+    *,
+    actor: ActorContext | None = None,
+    include_test_data: bool = False,
+) -> dict[str, Any]:
+    is_public = actor is not None and actor.role == "public_viewer"
+    if is_public:
+        # Never leak confidential stockpile/staging coordinates to unauthenticated visitors.
+        return {
+            "type": "FeatureCollection",
+            "features": [],
+            "metadata": {
+                "layer": "resources",
+                "output_crs": "EPSG:4326",
+                "restricted_locations_redacted": True,
+                "note": "Exact staging coordinates require authenticated officer access.",
+            },
+        }
     stmt = (
         select(ResponseResource, geojson_col_expr(ResponseResource.geom).label("geojson"))
         .where(ResponseResource.geom.is_not(None))
@@ -410,9 +455,13 @@ def resources_geojson(db: Session, *, include_test_data: bool = False) -> dict[s
     }
 
 
-def _serialize_assignment(db: Session, asgn: ResponseAssignment) -> AssignmentItem:
+def _serialize_assignment(
+    db: Session, asgn: ResponseAssignment, *, include_private: bool = True
+) -> AssignmentItem:
     inc = db.get(Incident, asgn.incident_id)
-    responder = db.get(UserAccount, asgn.responder_id) if asgn.responder_id else None
+    responder = (
+        db.get(UserAccount, asgn.responder_id) if (asgn.responder_id and include_private) else None
+    )
     attached = db.execute(
         select(ResponseResource.id, ResponseResource.name)
         .join(AssignmentResource, AssignmentResource.resource_id == ResponseResource.id)
@@ -427,15 +476,17 @@ def _serialize_assignment(db: Session, asgn: ResponseAssignment) -> AssignmentIt
         id=str(asgn.id),
         incident_id=str(asgn.incident_id),
         incident_title=inc.title if inc else None,
-        responder_id=str(asgn.responder_id) if asgn.responder_id else None,
-        responder_name=responder.full_name if responder else None,
+        responder_id=(
+            str(asgn.responder_id) if (asgn.responder_id and include_private) else None
+        ),
+        responder_name=responder.full_name if (responder and include_private) else None,
         resource_ids=[str(r[0]) for r in attached],
         resource_names=[str(r[1]) for r in attached],
         priority=asgn.priority,
         status=asgn.status,
-        assigned_by=asgn.assigned_by,
+        assigned_by=asgn.assigned_by if include_private else "operations_coordinator_redacted",
         decline_reason=asgn.decline_reason,
-        operational_notes=asgn.operational_notes,
+        operational_notes=asgn.operational_notes if include_private else None,
         version=asgn.version,
         created_at=asgn.created_at,
         accepted_at=asgn.accepted_at,
@@ -447,8 +498,8 @@ def _serialize_assignment(db: Session, asgn: ResponseAssignment) -> AssignmentIt
                 id=str(h.id),
                 from_status=h.from_status,
                 to_status=h.to_status,
-                changed_by=h.changed_by,
-                reason=h.reason,
+                changed_by=h.changed_by if include_private else "operations_staff",
+                reason=h.reason if include_private else None,
                 created_at=h.created_at,
             )
             for h in hist_rows
@@ -606,16 +657,19 @@ def create_assignment(
 def list_assignments(
     db: Session,
     *,
+    actor: ActorContext | None = None,
     status_filter: str | None = None,
     incident_id: uuid.UUID | None = None,
     include_test_data: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> AssignmentListResponse:
+    is_public = actor is not None and actor.role == "public_viewer"
     stmt = select(ResponseAssignment)
-    if not include_test_data:
+    if not include_test_data or is_public:
         stmt = stmt.join(Incident, Incident.id == ResponseAssignment.incident_id).where(
-            Incident.is_test_data.is_(False)
+            Incident.is_test_data.is_(False),
+            Incident.status != "draft",
         )
     if status_filter:
         stmt = stmt.where(ResponseAssignment.status == status_filter)
@@ -626,7 +680,9 @@ def list_assignments(
         stmt.order_by(ResponseAssignment.created_at.desc()).limit(limit).offset(offset)
     ).all()
     return AssignmentListResponse(
-        items=[_serialize_assignment(db, a) for a in rows],
+        items=[
+            _serialize_assignment(db, a, include_private=not is_public) for a in rows
+        ],
         pagination=PaginationMeta(total=total, limit=limit, offset=offset),
     )
 

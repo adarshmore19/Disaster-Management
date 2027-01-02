@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
 import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
-import { formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
+import { AccessModeBanner, formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
 import {
   createRoadClosure,
   fetchRoadClosures,
@@ -57,8 +57,8 @@ export function RoadClosuresView() {
     >
       <PageHeading
         title="Road Closures"
-        eyebrow="Emergency Operations / Corridor Status"
-        description="Only verified closures count as confirmed disruptions. Absence of a closure record never implies a road is safe or flood-free."
+        eyebrow="SentinelAI India · Emergency Operations / Corridors"
+        description="Published road closures reported or verified by officers. Absence of a closure record never implies a road is passable or flood-free."
         actions={
           <select
             aria-label="Filter road closures by status"
@@ -73,6 +73,12 @@ export function RoadClosuresView() {
             <option value="reopened">Reopened</option>
           </select>
         }
+      />
+
+      <AccessModeBanner
+        canMutate={canReport || canVerify}
+        publicNotice="Viewing published verified road closures (reporter attribution & unverified rumors redacted)."
+        restrictedNotice="Authorized officer session · Closure reporting and verification active."
       />
 
       {error && (

@@ -91,7 +91,13 @@ def test_phase_d_auth_csrf_expiry_rate_limit_and_audit_immutability(
 
     anon = TestClient(app)
     assert anon.get("/api/v1/auth/me").status_code == 401
-    assert anon.get("/api/v1/operations/overview").status_code == 401
+    assert anon.get("/api/v1/audit").status_code == 401
+    assert anon.get("/api/v1/operations/contacts").status_code == 401
+    assert anon.get("/api/v1/operations/imports").status_code == 401
+    pub_ov = anon.get("/api/v1/operations/overview")
+    assert pub_ov.status_code == 200
+    assert pub_ov.json()["access_mode"] == "public_readonly"
+    assert pub_ov.json()["recent_audit"] == []
 
     # Rate limit check on repeated bad password attempts.
     for _ in range(login_rate_limiter.max_attempts):
@@ -532,4 +538,240 @@ def test_concurrent_resource_assignment_prevents_double_allocation(
         statuses = sorted([f1.result(timeout=15), f2.result(timeout=15)])
 
     assert statuses == [201, 409]
+    manager.dispose()
+
+
+@pytest.mark.integration
+def test_public_read_only_operations_redaction_and_citizen_report(
+    integration_env: IntegrationTestEnv,
+) -> None:
+    """Verify unauthenticated public Operations read-only access, PII redaction & citizen report."""
+    from app.core.auth import public_report_rate_limiter
+
+    public_report_rate_limiter._attempts.clear()
+    public_report_rate_limiter._ip_attempts.clear()
+    settings = _make_auth_settings(integration_env.settings)
+    manager = DatabaseManager(settings)
+    users = _seed_users(manager)
+    app = create_app(settings)
+
+    officer_c, officer_csrf = _login_client(app, "officer_u")
+    # Seed draft incident (must stay hidden publicly) + reported incident with PII.
+    draft_inc = officer_c.post(
+        "/api/v1/incidents",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={
+            "title": "Internal Draft Sensor Check",
+            "description": "Draft report not for public release",
+            "category": "flooding",
+            "status": "draft",
+            "reporter_name": "Secret Draft Officer",
+        },
+    )
+    assert draft_inc.status_code == 201
+
+    rep_inc = officer_c.post(
+        "/api/v1/incidents",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={
+            "title": "Public Flood Waterlogging Alert",
+            "description": "Knee-deep water near Ballarpur riverfront.",
+            "category": "waterlogging",
+            "severity": "high",
+            "lon": 79.35,
+            "lat": 19.85,
+            "reporter_name": "Private Citizen Name",
+            "reporter_contact": "+91-9999988888",
+        },
+    ).json()
+    ver_inc = officer_c.post(
+        f"/api/v1/incidents/{rep_inc['id']}/verify",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={"expected_version": rep_inc["version"]},
+    ).json()
+
+    # Create unverified + verified shelters and resource + assignment + closure.
+    unver_sh = officer_c.post(
+        "/api/v1/shelters",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={
+            "name": "Unverified Internal Shelter Draft",
+            "address": "Private Lot",
+            "capacity": 40,
+            "current_occupancy": 0,
+            "accessibility_notes": "Internal gate code 4421",
+        },
+    )
+    assert unver_sh.status_code == 201
+
+    ver_sh = officer_c.post(
+        "/api/v1/shelters",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={
+            "name": "Public Civic School Shelter",
+            "address": "Civil Lines Ward",
+            "lon": 79.30,
+            "lat": 19.96,
+            "capacity": 120,
+            "current_occupancy": 20,
+            "accessibility_notes": "Sensitive side corridor key",
+        },
+    ).json()
+    officer_c.post(
+        f"/api/v1/shelters/{ver_sh['id']}/verify",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={
+            "verification_status": "verified",
+            "operational_status": "operational",
+            "expected_version": ver_sh["version"],
+        },
+    )
+
+    res_obj = officer_c.post(
+        "/api/v1/resources",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={
+            "name": "NDRF Rescue Boat Team",
+            "category": "boat",
+            "quantity": 2,
+            "unit": "boats",
+            "current_location_text": "Confidential Armory Yard B",
+            "lon": 79.31,
+            "lat": 19.94,
+            "responsible_organization": "SDMA / NDRF",
+        },
+    ).json()
+    asgn = officer_c.post(
+        "/api/v1/assignments",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={
+            "incident_id": ver_inc["id"],
+            "responder_id": str(users["responder_a"].id),
+            "resource_ids": [res_obj["id"]],
+            "priority": "high",
+            "operational_notes": "Confidential radio channel Alpha-7",
+        },
+    )
+    assert asgn.status_code == 201
+
+    rc_unver = officer_c.post(
+        "/api/v1/road-closures",
+        headers={"X-CSRF-Token": officer_csrf},
+        json={
+            "road_identifier": "Unverified Backroad Spur",
+            "reason": "Unverified citizen rumor",
+            "status": "reported",
+        },
+    )
+    assert rc_unver.status_code == 201
+
+    anon = TestClient(app)
+
+    # 1. Public Overview succeeds with India scope and zero audit leak.
+    ov = anon.get("/api/v1/operations/overview")
+    assert ov.status_code == 200
+    ov_json = ov.json()
+    assert ov_json["access_mode"] == "public_readonly"
+    assert ov_json["geographic_scope"]["country"] == "India"
+    assert ov_json["recent_audit"] == []
+    assert ov_json["shelters"]["unverified"] == 0
+
+    # 2. Public incidents hide drafts and strip PII.
+    inc_list = anon.get("/api/v1/incidents")
+    assert inc_list.status_code == 200
+    titles = [it["title"] for it in inc_list.json()["items"]]
+    assert "Internal Draft Sensor Check" not in titles
+    pub_row = next(it for it in inc_list.json()["items"] if it["id"] == ver_inc["id"])
+    assert pub_row["reporter_name"] is None
+    assert pub_row["reporter_contact"] is None
+
+    # 3. Public shelters hide unverified shelters & private accessibility/verifier notes.
+    sh_list = anon.get("/api/v1/shelters")
+    assert sh_list.status_code == 200
+    sh_names = [s["name"] for s in sh_list.json()["items"]]
+    assert "Unverified Internal Shelter Draft" not in sh_names
+    assert "Public Civic School Shelter" in sh_names
+    pub_sh = next(s for s in sh_list.json()["items"] if s["id"] == ver_sh["id"])
+    assert pub_sh["verified_by"] is None
+    assert pub_sh["accessibility_notes"] is None
+
+    # 4. Public resources redact stockpile geojson and responder ID.
+    res_list = anon.get("/api/v1/resources")
+    assert res_list.status_code == 200
+    pub_res = next(r for r in res_list.json()["items"] if r["id"] == res_obj["id"])
+    assert pub_res["geometry"] is None
+    assert pub_res["assigned_responder_id"] is None
+    assert "Confidential Armory" not in (pub_res["current_location_text"] or "")
+    res_geo = anon.get("/api/v1/resources/geojson")
+    assert res_geo.status_code == 200
+    assert res_geo.json()["features"] == []
+    assert res_geo.json()["metadata"]["restricted_locations_redacted"] is True
+
+    # 5. Public assignments hide responder identity & private operational notes.
+    asgn_list = anon.get("/api/v1/assignments")
+    assert asgn_list.status_code == 200
+    pub_asgn = asgn_list.json()["items"][0]
+    assert pub_asgn["responder_id"] is None
+    assert pub_asgn["responder_name"] is None
+    assert pub_asgn["operational_notes"] is None
+
+    # 6. Public road closures exclude unverified reports.
+    rc_list = anon.get("/api/v1/road-closures")
+    assert rc_list.status_code == 200
+    assert all(c["verification_status"] == "verified" for c in rc_list.json()["items"])
+
+    # 7. Public citizen submission always creates unverified/reported + mutations remain protected.
+    pub_submit = anon.post(
+        "/api/v1/incidents/public-report",
+        json={
+            "title": "Public Citizen Flood Sighting",
+            "description": "Approach road submerged near Wardha culvert.",
+            "category": "flooding",
+            "hazard_type": "riverine_flood",
+            "severity": "moderate",
+            "lon": 79.33,
+            "lat": 19.89,
+        },
+    )
+    assert pub_submit.status_code == 201
+    created = pub_submit.json()
+    assert created["status"] == "reported"
+    assert created["verification_status"] == "unverified"
+    assert created["source"] == "citizen_public_portal"
+
+    # Official incident creation, verify, assignment remain auth-protected.
+    unauth_inc = anon.post(
+        "/api/v1/incidents",
+        json={"title": "Blocked", "description": "Must fail", "category": "flooding"},
+    )
+    assert unauth_inc.status_code == 401
+    unauth_verify = anon.post(
+        f"/api/v1/incidents/{ver_inc['id']}/verify",
+        json={"expected_version": 1},
+    )
+    assert unauth_verify.status_code == 401
+    assert anon.get("/api/v1/audit").status_code == 401
+
+    # Public report rate limiter triggers after window cap (6 requests -> 7th returns 429).
+    for i in range(5):
+        r = anon.post(
+            "/api/v1/incidents/public-report",
+            json={
+                "title": f"Rate limit probe #{i}",
+                "description": "Repeated public report test payload.",
+                "category": "other_emergency",
+            },
+        )
+        assert r.status_code == 201
+    blocked = anon.post(
+        "/api/v1/incidents/public-report",
+        json={
+            "title": "Rate limit overflow check",
+            "description": "Should exceed per-IP sliding limit.",
+            "category": "other_emergency",
+        },
+    )
+    assert blocked.status_code == 429
+    public_report_rate_limiter._attempts.clear()
+    public_report_rate_limiter._ip_attempts.clear()
     manager.dispose()

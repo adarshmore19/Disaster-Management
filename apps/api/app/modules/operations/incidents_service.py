@@ -33,6 +33,7 @@ from app.schemas.operations import (
     IncidentTransitionRequest,
     IncidentUpdateRequest,
     IncidentVerifyRequest,
+    PublicCitizenReportRequest,
 )
 
 INCIDENT_TRANSITIONS: dict[str, set[str]] = {
@@ -73,12 +74,14 @@ def serialize_incident(
         reporter_name=inc.reporter_name if include_pii else None,
         reporter_contact=inc.reporter_contact if include_pii else None,
         evidence_references=list(inc.evidence_references),
-        assigned_officer_id=str(inc.assigned_officer_id) if inc.assigned_officer_id else None,
-        assigned_officer_name=officer_name,
+        assigned_officer_id=(
+            str(inc.assigned_officer_id) if (inc.assigned_officer_id and include_pii) else None
+        ),
+        assigned_officer_name=officer_name if include_pii else None,
         rejection_reason=inc.rejection_reason,
         is_test_data=inc.is_test_data,
         version=inc.version,
-        created_by=inc.created_by,
+        created_by=inc.created_by if include_pii else "public_or_redacted",
         created_at=inc.created_at,
         updated_at=inc.updated_at,
     )
@@ -165,6 +168,79 @@ def create_incident(
     return get_incident_detail(db, inc.id, actor=actor)
 
 
+def create_public_citizen_report(
+    db: Session,
+    payload: PublicCitizenReportRequest,
+    *,
+    client_ip: str = "unknown",
+) -> IncidentDetailResponse:
+    """Create a strictly unverified public citizen report queued for officer review."""
+    if payload.locality_id is not None and db.get(Locality, payload.locality_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Locality {payload.locality_id} not found.",
+        )
+
+    wkb = lonlat_to_utm_wkb(payload.lon, payload.lat)
+    now = datetime.now(UTC)
+    public_actor = ActorContext(
+        actor_id="citizen_public_portal",
+        role="public_viewer",
+        authenticated=False,
+        auth_method="public_submission",
+    )
+    inc = Incident(
+        id=uuid.uuid4(),
+        title=payload.title.strip(),
+        description=payload.description.strip(),
+        category=payload.category,
+        hazard_type=payload.hazard_type,
+        severity=payload.severity,
+        status="reported",
+        verification_status="unverified",
+        locality_id=payload.locality_id,
+        geom=None,
+        source="citizen_public_portal",
+        reporter_name=None,
+        reporter_contact=None,
+        evidence_references=payload.evidence_references,
+        is_test_data=False,
+        version=1,
+        created_by="citizen_public_portal",
+        created_at=now,
+        updated_at=now,
+    )
+    if wkb is not None:
+        from geoalchemy2.elements import WKBElement
+
+        inc.geom = WKBElement(wkb, srid=32644)
+
+    db.add(inc)
+    db.add(
+        IncidentHistory(
+            id=uuid.uuid4(),
+            incident_id=inc.id,
+            from_status=None,
+            to_status="reported",
+            changed_by="citizen_public_portal",
+            note="Submitted via public citizen reporting workflow (awaiting officer verification)",
+            evidence_references=payload.evidence_references,
+            created_at=now,
+        )
+    )
+    record_audit_event(
+        db,
+        actor=public_actor,
+        action="incident.public_reported",
+        entity_type="incident",
+        entity_id=str(inc.id),
+        new_state={"status": "reported", "severity": inc.severity, "category": inc.category},
+        metadata={"client_ip": client_ip},
+    )
+    db.commit()
+    return get_incident_detail(db, inc.id, actor=public_actor)
+
+
 def get_incident_detail(
     db: Session,
     incident_id: uuid.UUID,
@@ -173,6 +249,8 @@ def get_incident_detail(
 ) -> IncidentDetailResponse:
     row = _fetch_incident_row(db, incident_id)
     inc: Incident = row.Incident
+    if actor.role == "public_viewer" and (inc.status == "draft" or inc.is_test_data):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found.")
     include_pii = actor_has_permission(actor.role, "incidents:view_pii")
     base = serialize_incident(
         inc,
@@ -191,7 +269,7 @@ def get_incident_detail(
             id=str(h.id),
             from_status=h.from_status,
             to_status=h.to_status,
-            changed_by=h.changed_by,
+            changed_by=h.changed_by if include_pii else "operations_staff",
             note=h.note,
             evidence_references=list(h.evidence_references),
             created_at=h.created_at,
@@ -225,8 +303,11 @@ def list_incidents(
         .outerjoin(Locality, Locality.id == Incident.locality_id)
         .outerjoin(UserAccount, UserAccount.id == Incident.assigned_officer_id)
     )
-    if not include_test_data:
+    is_public = actor.role == "public_viewer"
+    if not include_test_data or is_public:
         stmt = stmt.where(Incident.is_test_data.is_(False))
+    if is_public:
+        stmt = stmt.where(Incident.status != "draft")
     if status_filter:
         stmt = stmt.where(Incident.status == status_filter)
     if severity_filter:
@@ -596,8 +677,11 @@ def incidents_geojson(
         select(Incident, geojson_col_expr(Incident.geom).label("geojson"))
         .where(Incident.geom.is_not(None))
     )
-    if not include_test_data:
+    is_public = actor.role == "public_viewer"
+    if not include_test_data or is_public:
         stmt = stmt.where(Incident.is_test_data.is_(False))
+    if is_public:
+        stmt = stmt.where(Incident.status != "draft")
     if verified_only:
         stmt = stmt.where(Incident.verification_status == "verified")
     rows = db.execute(stmt.order_by(Incident.updated_at.desc()).limit(500)).all()

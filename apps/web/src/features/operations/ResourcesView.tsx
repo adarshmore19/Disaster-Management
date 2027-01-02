@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
 import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
-import { formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
+import { AccessModeBanner, formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
 import {
   assignResource,
   createResource,
@@ -29,7 +29,7 @@ export function ResourcesView() {
   const [category, setCategory] = useState("boat");
   const [quantity, setQuantity] = useState("1");
   const [unit, setUnit] = useState("vessel");
-  const [org, setOrg] = useState("Chandrapur DDMA");
+  const [org, setOrg] = useState("District / State DDMA");
   const [locationText, setLocationText] = useState("");
   const [lon, setLon] = useState("79.33");
   const [lat, setLat] = useState("19.86");
@@ -73,8 +73,8 @@ export function ResourcesView() {
     >
       <PageHeading
         title="Response Resource Registry"
-        eyebrow="Emergency Operations / Equipment & Teams"
-        description="Track rescue boats, ambulances, medical/food stock, and teams with row-locked double-assignment prevention."
+        eyebrow="SentinelAI India · Emergency Operations / Equipment"
+        description="Track rescue boats, ambulances, medical/food stock, and teams with row-locked double-assignment prevention. Confidential staging locations are redacted for public visitors."
         actions={
           canManage ? (
             <button
@@ -86,6 +86,12 @@ export function ResourcesView() {
             </button>
           ) : undefined
         }
+      />
+
+      <AccessModeBanner
+        canMutate={canManage || canAssign}
+        publicNotice="Viewing public availability summaries (exact staging coordinates & responder IDs redacted)."
+        restrictedNotice="Authorized officer session · Resource registration and dispatch unlocked."
       />
 
       <section className="rounded-[6px] border border-line bg-surface p-4 space-y-3">

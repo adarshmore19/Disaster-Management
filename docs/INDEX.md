@@ -26,6 +26,21 @@
 - [`CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md`](CHANDRAPUR_OPERATIONAL_DATA_REQUIREMENTS.md) — 9-category CSV/GeoJSON operational import contract & missing-data register
 - [`PHASE_D1_COMPLETION_REPORT.md`](PHASE_D1_COMPLETION_REPORT.md) — Phase D.1 final status, verification matrix, files & production blockers
 - [`PHASE_E_WEBSITE_COMPLETION_REPORT.md`](PHASE_E_WEBSITE_COMPLETION_REPORT.md) — Final website release completion, UI consistency pass, browser QA, and ML/mobile handoff baseline
+- [`NATIONAL_PLATFORM_ARCHITECTURE.md`](NATIONAL_PLATFORM_ARCHITECTURE.md) — India-wide `EPSG:4326` + Chandrapur `EPSG:32644` hybrid architecture & MVT vector tile server
+- [`NATIONAL_GEOGRAPHY_DATA_AUDIT.md`](NATIONAL_GEOGRAPHY_DATA_AUDIT.md) — 5-tier national admin hierarchy (`1` country, `36` States/UTs, `736` Districts, `15` Talukas, `1,886` Villages) & reorganization lineage
+- [`MULTI_HAZARD_ARCHITECTURE.md`](MULTI_HAZARD_ARCHITECTURE.md) — Standardized `59`-subtype taxonomy across `8` hazard categories including cryospheric specificity
+- [`HISTORICAL_DISASTER_REGISTRY.md`](HISTORICAL_DISASTER_REGISTRY.md) — Unified historical registry (`2,119` events, `2,463` evidence rows), spatial deduplication & conflict preservation
+- [`REAL_DATA_SOURCE_INTEGRATION_REPORT.md`](REAL_DATA_SOURCE_INTEGRATION_REPORT.md) — `25` investigated Indian & International data sources (`INTEGRATED` vs `GATED_AUTH_REQUIRED`/`CAPTCHA_BLOCKED`)
+- [`NATIONAL_PREDICTION_READINESS_REPORT.md`](NATIONAL_PREDICTION_READINESS_REPORT.md) — `10` independent hazard-specific prediction readiness models with zero fabricated metrics
+- [`NATIONAL_DIGITAL_TWIN_REPORT.md`](NATIONAL_DIGITAL_TWIN_REPORT.md) — `13` National Digital Twin layers explicitly separating static terrain from unavailable simulations
+- [`DATA_QUALITY_AND_VERIFICATION.md`](DATA_QUALITY_AND_VERIFICATION.md) — Epistemic null preservation, spatial accuracy tiers, and officer review workflow
+- [`NATIONAL_PLATFORM_COMPLETION_REPORT.md`](NATIONAL_PLATFORM_COMPLETION_REPORT.md) — Master national multi-hazard release verification summary
+- [`PUBLIC_OPERATIONS_ACCESS.md`](PUBLIC_OPERATIONS_ACCESS.md) — Public read-only Operations access policy & citizen reporting workflow
+- [`NATIONAL_BRANDING_AND_GEOGRAPHIC_SCOPE.md`](NATIONAL_BRANDING_AND_GEOGRAPHIC_SCOPE.md) — India-wide primary identity & Chandrapur pilot scope boundary
+- [`NATIONAL_MAP_DETAIL_AND_LAYERS.md`](NATIONAL_MAP_DETAIL_AND_LAYERS.md) — Natural Earth India GIS layers, DEM hillshade & zoom-tier controls
+- [`INCIDENT_IMAGERY_AND_EVIDENCE.md`](INCIDENT_IMAGERY_AND_EVIDENCE.md) — `historical_disaster_images` provenance classification, gallery & ingestion
+- [`PUBLIC_DATA_SECURITY_MODEL.md`](PUBLIC_DATA_SECURITY_MODEL.md) — Public serializer redaction matrix & preserved officer RBAC guarantees
+- [`FINAL_EXPERIENCE_UPGRADE_REPORT.md`](FINAL_EXPERIENCE_UPGRADE_REPORT.md) — Final national experience upgrade verification report
 - [`SYSTEM_ARCHITECTURE.md`](SYSTEM_ARCHITECTURE.md) — Hybrid Python + Rust + PostGIS + Next.js system architecture
 - [`DATA_PROVENANCE.md`](DATA_PROVENANCE.md) — Chandrapur PostGIS persisted datasets vs verified external blockers
 - [`RUST_ARCHITECTURE.md`](RUST_ARCHITECTURE.md) — Cargo workspace crates, PyO3 bindings & measured Chandrapur benchmarks

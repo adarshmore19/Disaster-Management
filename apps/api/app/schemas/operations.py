@@ -230,6 +230,30 @@ class IncidentCreateRequest(BaseModel):
         return self
 
 
+class PublicCitizenReportRequest(BaseModel):
+    """Restricted public citizen incident submission (always unverified/reported)."""
+
+    title: str = Field(min_length=5, max_length=160)
+    description: str = Field(min_length=10, max_length=2500)
+    category: IncidentCategoryLiteral
+    hazard_type: HazardTypeLiteral = "riverine_flood"
+    severity: Literal["low", "moderate", "high"] = "moderate"
+    locality_id: int | None = None
+    lon: float | None = Field(default=None, ge=-180.0, le=180.0)
+    lat: float | None = Field(default=None, ge=-90.0, le=90.0)
+    evidence_references: list[str] = Field(default_factory=list)
+
+    @field_validator("evidence_references")
+    @classmethod
+    def _val_evidence(cls, v: list[str]) -> list[str]:
+        return _sanitize_evidence_list(v)
+
+    @model_validator(mode="after")
+    def _val_coords(self) -> PublicCitizenReportRequest:
+        _check_paired_coords(self.lon, self.lat)
+        return self
+
+
 class IncidentUpdateRequest(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=160)
     description: str | None = Field(default=None, min_length=5, max_length=4000)
@@ -671,6 +695,9 @@ class AuditEventListResponse(BaseModel):
 class OperationsOverviewResponse(BaseModel):
     generated_at: datetime
     data_freshness_note: str
+    access_mode: str = "officer"
+    geographic_scope: dict[str, Any] = Field(default_factory=dict)
+    national_context: dict[str, Any] = Field(default_factory=dict)
     incidents: dict[str, int]
     resources: dict[str, int]
     shelters: dict[str, int]

@@ -56,20 +56,20 @@ describe("HomePage SentinelAI operations overview", () => {
     );
     expect(screen.getAllByText(/SentinelAI/i).length).toBeGreaterThanOrEqual(1);
     expect(
-      screen.getByRole("heading", { name: "Chandrapur Flood Action Console" })
+      screen.getByRole("heading", { name: "National Disaster Intelligence Platform" })
     ).toBeInTheDocument();
     expect(screen.getByText(/India Emergency 112/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Which villages or wards need attention, in what order, and why\?/i)
+      screen.getByText(/National multi-hazard intelligence grounded in physical truth\./i)
     ).toBeInTheDocument();
     const pillars = within(screen.getByRole("region", { name: /Core Functional Pillars/i }));
     expect(pillars.getByRole("link", { name: /^PREDICT\b/ })).toHaveAttribute(
       "href",
-      "/predictions"
+      "/national/hazards"
     );
     expect(pillars.getByRole("link", { name: /^VISUALIZE\b/ })).toHaveAttribute(
       "href",
-      "/digital-twin"
+      "/national/map"
     );
     expect(pillars.getByRole("link", { name: /^COORDINATE\b/ })).toHaveAttribute(
       "href",
@@ -77,7 +77,7 @@ describe("HomePage SentinelAI operations overview", () => {
     );
     expect(pillars.getByRole("link", { name: /^RESPOND\b/ })).toHaveAttribute(
       "href",
-      "/assignments"
+      "/incidents"
     );
 
     await waitFor(() => {

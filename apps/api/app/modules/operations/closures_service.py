@@ -40,6 +40,7 @@ def _serialize_closure(
     *,
     geojson_str: str | None,
     locality_name: str | None,
+    include_private: bool = True,
 ) -> RoadClosureItem:
     hist_rows = db.scalars(
         select(RoadClosureHistory)
@@ -58,9 +59,9 @@ def _serialize_closure(
         start_time=rc.start_time,
         expected_review_time=rc.expected_review_time,
         actual_reopening_time=rc.actual_reopening_time,
-        reported_by=rc.reported_by,
-        verified_by=rc.verified_by,
-        evidence_references=list(rc.evidence_references),
+        reported_by=rc.reported_by if include_private else "operations_staff_redacted",
+        verified_by=rc.verified_by if include_private else None,
+        evidence_references=list(rc.evidence_references) if include_private else [],
         is_test_data=rc.is_test_data,
         version=rc.version,
         created_at=rc.created_at,
@@ -70,7 +71,7 @@ def _serialize_closure(
                 id=str(h.id),
                 from_status=h.from_status,
                 to_status=h.to_status,
-                changed_by=h.changed_by,
+                changed_by=h.changed_by if include_private else "operations_staff",
                 note=h.note,
                 created_at=h.created_at,
             )
@@ -152,23 +153,26 @@ def create_road_closure(
 def list_road_closures(
     db: Session,
     *,
+    actor: ActorContext | None = None,
     status_filter: str | None = None,
     verification_filter: str | None = None,
     include_test_data: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> RoadClosureListResponse:
+    is_public = actor is not None and actor.role == "public_viewer"
     stmt = select(
         RoadClosure,
         geojson_col_expr(RoadClosure.geom).label("geojson"),
         Locality.name.label("locality_name"),
     ).outerjoin(Locality, Locality.id == RoadClosure.locality_id)
-    if not include_test_data:
+    if not include_test_data or is_public:
         stmt = stmt.where(RoadClosure.is_test_data.is_(False))
     if status_filter:
         stmt = stmt.where(RoadClosure.status == status_filter)
-    if verification_filter:
-        stmt = stmt.where(RoadClosure.verification_status == verification_filter)
+    effective_verif = "verified" if is_public else verification_filter
+    if effective_verif:
+        stmt = stmt.where(RoadClosure.verification_status == effective_verif)
     total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
     rows = db.execute(
         stmt.order_by(RoadClosure.updated_at.desc()).limit(limit).offset(offset)
@@ -176,7 +180,11 @@ def list_road_closures(
     return RoadClosureListResponse(
         items=[
             _serialize_closure(
-                db, r.RoadClosure, geojson_str=r.geojson, locality_name=r.locality_name
+                db,
+                r.RoadClosure,
+                geojson_str=r.geojson,
+                locality_name=r.locality_name,
+                include_private=not is_public,
             )
             for r in rows
         ],
@@ -318,15 +326,20 @@ def reopen_road_closure(
 
 
 def road_closures_geojson(
-    db: Session, *, verified_only: bool = True, include_test_data: bool = False
+    db: Session,
+    *,
+    actor: ActorContext | None = None,
+    verified_only: bool = True,
+    include_test_data: bool = False,
 ) -> dict[str, Any]:
+    is_public = actor is not None and actor.role == "public_viewer"
     stmt = (
         select(RoadClosure, geojson_col_expr(RoadClosure.geom).label("geojson"))
         .where(RoadClosure.geom.is_not(None))
     )
-    if not include_test_data:
+    if not include_test_data or is_public:
         stmt = stmt.where(RoadClosure.is_test_data.is_(False))
-    if verified_only:
+    if verified_only or is_public:
         stmt = stmt.where(
             RoadClosure.verification_status == "verified",
             RoadClosure.status.in_(["verified_closed", "partially_closed"]),

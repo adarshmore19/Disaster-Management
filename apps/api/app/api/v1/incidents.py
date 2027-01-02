@@ -5,15 +5,21 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import ActorContext, require_permission
+from app.core.auth import (
+    ActorContext,
+    get_optional_actor_context,
+    public_report_rate_limiter,
+    require_permission,
+)
 from app.db.session import get_db
 from app.modules.operations.incidents_service import (
     add_incident_note,
     assign_incident_officer,
     create_incident,
+    create_public_citizen_report,
     get_incident_detail,
     incidents_geojson,
     list_incidents,
@@ -32,6 +38,7 @@ from app.schemas.operations import (
     IncidentTransitionRequest,
     IncidentUpdateRequest,
     IncidentVerifyRequest,
+    PublicCitizenReportRequest,
 )
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
@@ -40,7 +47,7 @@ router = APIRouter(prefix="/incidents", tags=["incidents"])
 @router.get("/geojson", response_model=dict[str, Any])
 def get_incidents_geojson_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    actor: Annotated[ActorContext, Depends(require_permission("incidents:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     verified_only: Annotated[bool, Query()] = False,
     include_test_data: Annotated[bool, Query()] = False,
 ) -> dict[str, Any]:
@@ -53,7 +60,7 @@ def get_incidents_geojson_endpoint(
 @router.get("", response_model=IncidentListResponse)
 def list_incidents_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    actor: Annotated[ActorContext, Depends(require_permission("incidents:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     severity: Annotated[str | None, Query()] = None,
     category: Annotated[str | None, Query()] = None,
@@ -80,6 +87,24 @@ def list_incidents_endpoint(
     )
 
 
+@router.post(
+    "/public-report",
+    response_model=IncidentDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_public_citizen_report_endpoint(
+    payload: PublicCitizenReportRequest,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> IncidentDetailResponse:
+    """Rate-limited public citizen incident submission (always unverified/reported)."""
+    client_ip = request.client.host if request.client else "unknown"
+    key = f"public-report:{client_ip}"
+    public_report_rate_limiter.check_allowed(key, client_ip=client_ip)
+    public_report_rate_limiter.record_failure(key, client_ip=client_ip)
+    return create_public_citizen_report(db, payload, client_ip=client_ip)
+
+
 @router.post("", response_model=IncidentDetailResponse, status_code=status.HTTP_201_CREATED)
 def create_incident_endpoint(
     payload: IncidentCreateRequest,
@@ -94,7 +119,7 @@ def create_incident_endpoint(
 def get_incident_endpoint(
     incident_id: uuid.UUID,
     db: Annotated[Session, Depends(get_db)],
-    actor: Annotated[ActorContext, Depends(require_permission("incidents:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
 ) -> IncidentDetailResponse:
     """Get detailed incident view and status transition history."""
     return get_incident_detail(db, incident_id, actor=actor)

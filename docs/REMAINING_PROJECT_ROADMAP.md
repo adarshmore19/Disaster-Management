@@ -1,10 +1,10 @@
-# Remaining SentinelAI Roadmap (Post Final Website Baseline)
+# Remaining SentinelAI Roadmap (Post National Multi-Hazard Expansion Baseline)
 
-Phases A (architecture & Rust kernels), B (event-specific ML dataset/training/explainability pipeline), C (Chandrapur Flood Digital Twin), D (Emergency Operations, RBAC, Incident/Shelter/Resource/Assignment/Road Closure Workflows & Immutable Audit Trail), D.1 (Security/Concurrency Hardening, 9-Category CSV/GeoJSON Import Pipeline, 14-Step Chandrapur Drill), and Final Website Completion (`apps/web` design/navigation/accessibility/responsive/Playwright baseline) are implemented and verified.
+Phases A (architecture & Rust kernels), B (event-specific ML dataset/training/explainability pipeline), C (Chandrapur Flood Digital Twin), D (Emergency Operations, RBAC, Incident/Shelter/Resource/Assignment/Road Closure Workflows & Immutable Audit Trail), D.1 (Security/Concurrency Hardening, 9-Category CSV/GeoJSON Import Pipeline, 14-Step Chandrapur Drill), E (Final Website Baseline), and National Multi-Hazard Expansion (`EPSG:4326` 36-State / 736-District hierarchy, 59-subtype hazard taxonomy, 2,119 real historical disasters across NOAA/USGS/IBTrACS/NASA EONET, PostGIS MVT tiles, 6 `/national*` UI views) are implemented and verified.
 
 Primary next engineering streams:
-- **ML Model Training & Validation:** Populate historical Chandrapur hydrometeorological feeds and verified locality-level labels, then run calibrated training via `/api/v1/predictions/*`.
-- **SentinelAI Mobile Application:** Consume existing `/api/v1/*` operational, geospatial, authentication, and alert contracts over HTTPS/RBAC.
+- **ML Model Training & National Ingestion Expansion:** Supply authenticated Indian agency feeds (IMD gridded NetCDF, NWIC/India-WRIS gauge series, NRSC Bhuvan / Copernicus SAR flood masks, GSI Bhukosh landslides, FIRMS `MAP_KEY`, LGD bulk CSV) and verified locality flood labels to train calibrated models via `/api/v1/predictions/*` and `/api/v1/national/predictions/readiness`.
+- **SentinelAI Mobile Application:** Consume existing `/api/v1/*` and `/api/v1/national/*` operational, geospatial, authentication, and multi-hazard intelligence contracts over HTTPS/RBAC.
 
 Remaining progression depends on **external data acquisition**, **hydrodynamic inputs**, and **deployment hardening**:
 

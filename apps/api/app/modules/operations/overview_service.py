@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import ActorContext, actor_has_permission
+from app.models.national import AdminUnit, HistoricalDisaster
 from app.models.operations import (
     AuditEvent,
     ControlRoomContact,
@@ -74,13 +76,22 @@ def list_audit_events(
 
 
 def build_operations_overview(
-    db: Session, *, actor: ActorContext, include_test_data: bool = False
+    db: Session,
+    *,
+    actor: ActorContext,
+    include_test_data: bool = False,
+    state_code: str | None = None,
 ) -> OperationsOverviewResponse:
     """Compute live real-time PostgreSQL aggregations (excluding synthetic drills by default)."""
-    inc_filter = [] if include_test_data else [Incident.is_test_data.is_(False)]
-    res_filter = [] if include_test_data else [ResponseResource.is_test_data.is_(False)]
-    sh_filter = [] if include_test_data else [Shelter.is_test_data.is_(False)]
-    rc_filter = [] if include_test_data else [RoadClosure.is_test_data.is_(False)]
+    is_public = actor.role == "public_viewer"
+    effective_test = include_test_data and not is_public
+
+    inc_filter: list[Any] = [] if effective_test else [Incident.is_test_data.is_(False)]
+    if is_public:
+        inc_filter.append(Incident.status != "draft")
+    res_filter = [] if effective_test else [ResponseResource.is_test_data.is_(False)]
+    sh_filter = [] if effective_test else [Shelter.is_test_data.is_(False)]
+    rc_filter = [] if effective_test else [RoadClosure.is_test_data.is_(False)]
 
     inc_total = int(db.scalar(select(func.count(Incident.id)).where(*inc_filter)) or 0)
     inc_active = int(
@@ -150,7 +161,7 @@ def build_operations_overview(
             ["pending", "accepted", "en_route", "on_scene", "in_progress"]
         )
     )
-    if not include_test_data:
+    if not effective_test:
         asgn_stmt = asgn_stmt.join(Incident, Incident.id == ResponseAssignment.incident_id).where(
             Incident.is_test_data.is_(False)
         )
@@ -164,13 +175,17 @@ def build_operations_overview(
         )
         or 0
     )
-    sh_unverified = int(
-        db.scalar(
-            select(func.count(Shelter.id)).where(
-                *sh_filter, Shelter.verification_status == "unverified"
+    sh_unverified = (
+        0
+        if is_public
+        else int(
+            db.scalar(
+                select(func.count(Shelter.id)).where(
+                    *sh_filter, Shelter.verification_status == "unverified"
+                )
             )
+            or 0
         )
-        or 0
     )
     sh_operational = int(
         db.scalar(
@@ -251,13 +266,13 @@ def build_operations_overview(
         missing_datasets.append("control_room_contacts")
 
     recent_inc = list_incidents(
-        db, actor=actor, include_test_data=include_test_data, limit=6, offset=0
+        db, actor=actor, include_test_data=effective_test, limit=6, offset=0
     ).items
     recent_asgn = list_assignments(
-        db, include_test_data=include_test_data, limit=6, offset=0
+        db, actor=actor, include_test_data=effective_test, limit=6, offset=0
     ).items
     recent_closures = list_road_closures(
-        db, include_test_data=include_test_data, limit=6, offset=0
+        db, actor=actor, include_test_data=effective_test, limit=6, offset=0
     ).items
     recent_audit = (
         list_audit_events(db, limit=8, offset=0).items
@@ -265,12 +280,67 @@ def build_operations_overview(
         else []
     )
 
+    hist_filter = (
+        [HistoricalDisaster.state_name.ilike(f"%{state_code.strip()}%")]
+        if state_code and state_code.strip()
+        else []
+    )
+    total_national_events = int(
+        db.scalar(select(func.count(HistoricalDisaster.id)).where(*hist_filter)) or 0
+    )
+    states_covered = int(
+        db.scalar(
+            select(func.count(AdminUnit.id)).where(
+                AdminUnit.country_iso3 == "IND",
+                AdminUnit.level.in_(["state", "union_territory"]),
+            )
+        )
+        or 0
+    )
+    districts_covered = int(
+        db.scalar(
+            select(func.count(AdminUnit.id)).where(
+                AdminUnit.country_iso3 == "IND", AdminUnit.level == "district"
+            )
+        )
+        or 0
+    )
+    pilot_villages = int(
+        db.scalar(
+            select(func.count(AdminUnit.id)).where(
+                AdminUnit.country_iso3 == "IND",
+                AdminUnit.level == "village",
+                AdminUnit.district_name == "Chandrapur",
+            )
+        )
+        or 0
+    )
+
+    active_region = state_code.strip() if state_code and state_code.strip() else "All India"
+    access_mode = "public_readonly" if is_public else "officer"
     return OperationsOverviewResponse(
         generated_at=datetime.now(UTC),
         data_freshness_note=(
-            "Live PostgreSQL/PostGIS operational aggregation; counts reflect non-test verified and "
-            "reported records in DB with zero synthetic fallback."
+            "Live PostgreSQL/PostGIS national & pilot aggregation; unauthenticated callers "
+            "receive public-safe operational intelligence with PII and logistics redacted."
         ),
+        access_mode=access_mode,
+        geographic_scope={
+            "country": "India",
+            "default_view": "national",
+            "active_region": active_region,
+            "pilot_region": "Chandrapur District, Maharashtra",
+            "village_coverage_note": (
+                f"National coverage at State ({states_covered}) & District ({districts_covered}); "
+                f"verified village polygons in Chandrapur pilot ({pilot_villages})."
+            ),
+        },
+        national_context={
+            "historical_events_count": total_national_events,
+            "states_and_uts": states_covered,
+            "districts_mapped": districts_covered,
+            "chandrapur_pilot_villages": pilot_villages,
+        },
         incidents={
             "total": inc_total,
             "active": inc_active,
@@ -294,13 +364,21 @@ def build_operations_overview(
         },
         road_closures={
             "verified_closed": rc_verified_closed,
-            "unverified": rc_unverified,
+            "unverified": 0 if is_public else rc_unverified,
         },
         data_quality={
             "missing_datasets": missing_datasets,
-            "verified_contacts": contacts_verified,
-            "published_import_batches": published_imports,
-            "excluded_test_incidents": excluded_test_incidents if not include_test_data else 0,
+            "verified_contacts": 0 if is_public else contacts_verified,
+            "published_import_batches": 0 if is_public else published_imports,
+            "excluded_test_incidents": (
+                excluded_test_incidents if (not effective_test and not is_public) else 0
+            ),
+            "access_policy_note": (
+                "Public read-only operational summary (PII, draft incidents, audit ledger & "
+                "stockpile locations restricted to authorized officers)."
+                if is_public
+                else "Authenticated emergency officer session."
+            ),
             "route_safety_disclaimer": (
                 "Absence of road closures never guarantees passable or safe routes."
             ),

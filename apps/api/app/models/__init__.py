@@ -22,6 +22,20 @@ from app.models.hydrometeorology import (
     SatelliteScene,
     WeatherObservation,
 )
+from app.models.national import (
+    AdminBoundaryVersion,
+    AdminUnit,
+    HazardModelRegistry,
+    HazardTaxonomy,
+    HistoricalDisaster,
+    HistoricalDisasterAttribution,
+    HistoricalDisasterImage,
+    HistoricalDisasterSource,
+    HistoricalIngestionJob,
+    HistoricalVerificationReview,
+    NationalDatasetCatalog,
+    NationalDigitalTwinLayer,
+)
 from app.models.operations import (
     AssignmentHistory,
     AssignmentResource,
@@ -47,6 +61,8 @@ from app.models.prediction import (
 )
 
 __all__ = [
+    "AdminBoundaryVersion",
+    "AdminUnit",
     "AssignmentHistory",
     "AssignmentResource",
     "AuditEvent",
@@ -59,6 +75,14 @@ __all__ = [
     "EventLocalityPrediction",
     "FloodEvent",
     "FloodEventEvidence",
+    "HazardModelRegistry",
+    "HazardTaxonomy",
+    "HistoricalDisaster",
+    "HistoricalDisasterAttribution",
+    "HistoricalDisasterImage",
+    "HistoricalDisasterSource",
+    "HistoricalIngestionJob",
+    "HistoricalVerificationReview",
     "HydrologicalForecast",
     "HydrologicalObservation",
     "Incident",
@@ -69,6 +93,8 @@ __all__ = [
     "LocalityFeature",
     "LocalityFloodLabel",
     "MonitoringStation",
+    "NationalDatasetCatalog",
+    "NationalDigitalTwinLayer",
     "OperationalImportBatch",
     "PredictionModelRun",
     "RasterDataset",

@@ -8,14 +8,14 @@ export interface BrandPillar {
 
 export const BRAND_CONFIG = {
   platformName: "SentinelAI",
-  tagline: "AI-Powered Disaster Management Platform",
-  deploymentName: "Chandrapur Flood Action Console",
-  regionLabel: "Chandrapur District · Godavari Basin",
+  tagline: "AI-Powered National Disaster Intelligence Platform",
+  deploymentName: "National Disaster Intelligence Platform",
+  regionLabel: "India · Multi-Hazard National Network (Chandrapur Pilot)",
   storageCrs: "EPSG:32644",
   outputCrs: "EPSG:4326",
   emergencyNumber: "112",
-  activePhaseTag: "PHASE A–D",
-  roadmapSummary: "Active: AI Triage, Digital Twin & Human-Supervised Response Coordination",
+  activePhaseTag: "NATIONAL + PILOT",
+  roadmapSummary: "Active: India Multi-Hazard Intelligence, Digital Twin & Public Operations",
   colors: {
     navy: "#0B192C",
     white: "#FFFFFF",
@@ -27,18 +27,18 @@ export const BRAND_CONFIG = {
     {
       key: "predict",
       label: "PREDICT",
-      href: "/predictions",
+      href: "/national/hazards",
       hex: "#FF5722",
       description:
-        "Event-specific locality impact modeling, temporal leakage guards, and uncertainty reporting.",
+        "10 multi-hazard ML readiness pipelines across India — strict temporal leakage guards & uncertainty honesty.",
     },
     {
       key: "visualize",
       label: "VISUALIZE",
-      href: "/digital-twin",
+      href: "/national/map",
       hex: "#00B4D8",
       description:
-        "Chandrapur MapLibre GIS layers, HydroRIVERS DAG topology, and 12-layer Rust HAND digital twin.",
+        "India GIS layers (36 States/UTs, 736 Districts, Natural Earth rivers/roads/rail) & Chandrapur HAND digital twin.",
     },
     {
       key: "coordinate",
@@ -46,15 +46,15 @@ export const BRAND_CONFIG = {
       href: "/operations",
       hex: "#0B192C",
       description:
-        "RBAC incident triage, verified shelter occupancy, resource locks, and immutable audit ledger.",
+        "Public read-only operations overview, citizen report queue, verified shelters & immutable audit ledger.",
     },
     {
       key: "respond",
       label: "RESPOND",
-      href: "/assignments",
+      href: "/incidents",
       hex: "#FFA000",
       description:
-        "Human-approved responder dispatch, verified road closures, and operational field tracking.",
+        "Human-approved responder dispatch, verified road closures, and operational coordination.",
     },
   ] satisfies readonly BrandPillar[],
 } as const;

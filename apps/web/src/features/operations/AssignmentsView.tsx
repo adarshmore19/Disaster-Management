@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
 import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
 import {
+  AccessModeBanner,
   formatUtcTimestamp,
   severityBadgeClass,
   statusBadgeClass,
@@ -87,8 +88,14 @@ export function AssignmentsView() {
     >
       <PageHeading
         title="Assignments & Coordination"
-        eyebrow="Emergency Operations / Dispatch"
-        description="Human-in-the-loop rule: assignments require verified incidents and explicit officer approval; ML scores never auto-dispatch teams or equipment."
+        eyebrow="SentinelAI India · Emergency Operations / Dispatch"
+        description="Public visitors see aggregated response progress without responder PII. Officers retain explicit human-in-the-loop dispatch control."
+      />
+
+      <AccessModeBanner
+        canMutate={canCreate || canUpdateProgress}
+        publicNotice="Viewing aggregated assignment progress (responder identities & private notes redacted)."
+        restrictedNotice="Authorized coordination session · Dispatch & field updates active."
       />
 
       {error && (

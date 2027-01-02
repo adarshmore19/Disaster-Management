@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import ActorContext, require_permission
+from app.core.auth import ActorContext, get_optional_actor_context, require_permission
 from app.db.session import get_db
 from app.modules.operations.resources_service import (
     apply_assignment_action,
@@ -30,16 +30,17 @@ router = APIRouter(prefix="/assignments", tags=["assignments"])
 @router.get("", response_model=AssignmentListResponse)
 def list_assignments_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("assignments:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     incident_id: Annotated[uuid.UUID | None, Query()] = None,
     include_test_data: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> AssignmentListResponse:
-    """List paginated responder and resource assignments."""
+    """List assignments (public visitors see non-sensitive progress without responder PII)."""
     return list_assignments(
         db,
+        actor=actor,
         status_filter=status_filter,
         incident_id=incident_id,
         include_test_data=include_test_data,

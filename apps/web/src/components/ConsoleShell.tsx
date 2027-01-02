@@ -51,6 +51,17 @@ const NAV_GROUPS = [
     ],
   },
   {
+    title: "National India",
+    items: [
+      { label: "India Overview", href: "/national", Icon: CompassIcon },
+      { label: "National Map", href: "/national/map", Icon: MapLayersIcon },
+      { label: "Disasters", href: "/national/disasters", Icon: AlertTriangleIcon },
+      { label: "Hazards & Models", href: "/national/hazards", Icon: RefreshIcon },
+      { label: "Geography & QA", href: "/national/geography", Icon: CrosshairIcon },
+      { label: "Sources & Ingest", href: "/national/sources", Icon: DatabaseIcon },
+    ],
+  },
+  {
     title: "Governance",
     items: [
       { label: "Data Imports", href: "/imports", Icon: DownloadIcon },
@@ -62,6 +73,9 @@ const NAV_GROUPS = [
 function resolveBreadcrumbLabel(pathname: string): string {
   if (pathname.startsWith("/incidents/")) {
     return "Incidents / Detail";
+  }
+  if (pathname === "/national") {
+    return "National India / Overview";
   }
   const allItems = NAV_GROUPS.flatMap((g) => g.items);
   const exact = allItems.find((item) => item.href === pathname);
@@ -153,7 +167,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
               <div className="min-w-0">
                 <SentinelWordmark size="sm" />
                 <div className="mt-0.5 truncate text-[11px] text-ink-muted">
-                  Chandrapur · Godavari
+                  India · National Network
                 </div>
               </div>
             )}
@@ -200,8 +214,8 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                 <div className="space-y-0.5">
                   {group.items.map(({ label, href, Icon }) => {
                     const active =
-                      href === "/"
-                        ? pathname === "/"
+                      href === "/" || href === "/national"
+                        ? pathname === href
                         : pathname === href || pathname.startsWith(`${href}/`);
                     return (
                       <Link

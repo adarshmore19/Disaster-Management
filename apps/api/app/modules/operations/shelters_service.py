@@ -33,7 +33,11 @@ from app.schemas.operations import (
 
 
 def serialize_shelter(
-    sh: Shelter, *, geojson_str: str | None, locality_name: str | None
+    sh: Shelter,
+    *,
+    geojson_str: str | None,
+    locality_name: str | None,
+    include_private: bool = True,
 ) -> ShelterItem:
     return ShelterItem(
         id=str(sh.id),
@@ -46,14 +50,14 @@ def serialize_shelter(
         current_occupancy=sh.current_occupancy,
         available_capacity=max(0, sh.capacity - sh.current_occupancy),
         facility_type=sh.facility_type,
-        accessibility_notes=sh.accessibility_notes,
+        accessibility_notes=sh.accessibility_notes if include_private else None,
         has_medical=sh.has_medical,
         has_water=sh.has_water,
         has_food=sh.has_food,
         has_electricity=sh.has_electricity,
         operational_status=sh.operational_status,
         verification_status=sh.verification_status,
-        verified_by=sh.verified_by,
+        verified_by=sh.verified_by if include_private else None,
         data_source=sh.data_source,
         is_test_data=sh.is_test_data,
         version=sh.version,
@@ -62,7 +66,9 @@ def serialize_shelter(
     )
 
 
-def _fetch_shelter_item(db: Session, shelter_id: uuid.UUID) -> ShelterItem:
+def _fetch_shelter_item(
+    db: Session, shelter_id: uuid.UUID, *, include_private: bool = True
+) -> ShelterItem:
     row = db.execute(
         select(
             Shelter,
@@ -72,9 +78,17 @@ def _fetch_shelter_item(db: Session, shelter_id: uuid.UUID) -> ShelterItem:
         .outerjoin(Locality, Locality.id == Shelter.locality_id)
         .where(Shelter.id == shelter_id)
     ).first()
-    if row is None:
+    if row is None or (
+        not include_private
+        and (row.Shelter.verification_status != "verified" or row.Shelter.is_test_data)
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shelter not found.")
-    return serialize_shelter(row.Shelter, geojson_str=row.geojson, locality_name=row.locality_name)
+    return serialize_shelter(
+        row.Shelter,
+        geojson_str=row.geojson,
+        locality_name=row.locality_name,
+        include_private=include_private,
+    )
 
 
 def create_shelter(
@@ -128,37 +142,48 @@ def create_shelter(
 def list_shelters(
     db: Session,
     *,
+    actor: ActorContext | None = None,
     status_filter: str | None = None,
     verification_filter: str | None = None,
     include_test_data: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> ShelterListResponse:
+    is_public = actor is not None and actor.role == "public_viewer"
     stmt = select(
         Shelter,
         geojson_col_expr(Shelter.geom).label("geojson"),
         Locality.name.label("locality_name"),
     ).outerjoin(Locality, Locality.id == Shelter.locality_id)
-    if not include_test_data:
+    if not include_test_data or is_public:
         stmt = stmt.where(Shelter.is_test_data.is_(False))
     if status_filter:
         stmt = stmt.where(Shelter.operational_status == status_filter)
-    if verification_filter:
-        stmt = stmt.where(Shelter.verification_status == verification_filter)
+    effective_verif = "verified" if is_public else verification_filter
+    if effective_verif:
+        stmt = stmt.where(Shelter.verification_status == effective_verif)
 
     total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
     rows = db.execute(stmt.order_by(Shelter.name.asc()).limit(limit).offset(offset)).all()
     return ShelterListResponse(
         items=[
-            serialize_shelter(r.Shelter, geojson_str=r.geojson, locality_name=r.locality_name)
+            serialize_shelter(
+                r.Shelter,
+                geojson_str=r.geojson,
+                locality_name=r.locality_name,
+                include_private=not is_public,
+            )
             for r in rows
         ],
         pagination=PaginationMeta(total=total, limit=limit, offset=offset),
     )
 
 
-def get_shelter_detail(db: Session, shelter_id: uuid.UUID) -> ShelterItem:
-    return _fetch_shelter_item(db, shelter_id)
+def get_shelter_detail(
+    db: Session, shelter_id: uuid.UUID, *, actor: ActorContext | None = None
+) -> ShelterItem:
+    is_public = actor is not None and actor.role == "public_viewer"
+    return _fetch_shelter_item(db, shelter_id, include_private=not is_public)
 
 
 def update_shelter(
@@ -316,15 +341,20 @@ def update_shelter_occupancy(
 
 
 def shelters_geojson(
-    db: Session, *, verified_only: bool = True, include_test_data: bool = False
+    db: Session,
+    *,
+    actor: ActorContext | None = None,
+    verified_only: bool = True,
+    include_test_data: bool = False,
 ) -> dict[str, Any]:
+    is_public = actor is not None and actor.role == "public_viewer"
     stmt = (
         select(Shelter, geojson_col_expr(Shelter.geom).label("geojson"))
         .where(Shelter.geom.is_not(None))
     )
-    if not include_test_data:
+    if not include_test_data or is_public:
         stmt = stmt.where(Shelter.is_test_data.is_(False))
-    if verified_only:
+    if verified_only or is_public:
         stmt = stmt.where(Shelter.verification_status == "verified")
     rows = db.execute(stmt.order_by(Shelter.name.asc()).limit(500)).all()
     return {
