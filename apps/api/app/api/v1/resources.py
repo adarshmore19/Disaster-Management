@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import ActorContext, require_permission
+from app.core.auth import ActorContext, get_optional_actor_context, require_permission
 from app.db.session import get_db
 from app.modules.operations.resources_service import (
     assign_resource,
@@ -34,17 +34,17 @@ router = APIRouter(prefix="/resources", tags=["resources"])
 @router.get("/geojson", response_model=dict[str, Any])
 def get_resources_geojson_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("resources:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     include_test_data: Annotated[bool, Query()] = False,
 ) -> dict[str, Any]:
-    """Return EPSG:4326 GeoJSON for resources with verified spatial coordinates."""
-    return resources_geojson(db, include_test_data=include_test_data)
+    """Return officer GeoJSON (public visitors omit sensitive stockpile locations)."""
+    return resources_geojson(db, actor=actor, include_test_data=include_test_data)
 
 
 @router.get("", response_model=ResourceListResponse)
 def list_resources_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("resources:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     availability_status: Annotated[str | None, Query()] = None,
     category: Annotated[str | None, Query()] = None,
     search: Annotated[str | None, Query()] = None,
@@ -52,9 +52,10 @@ def list_resources_endpoint(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ResourceListResponse:
-    """Search and filter emergency response resources."""
+    """Search and filter public emergency response resources (exact logistics redacted publicly)."""
     return list_resources(
         db,
+        actor=actor,
         availability_filter=availability_status,
         category_filter=category,
         search=search,
@@ -78,10 +79,10 @@ def create_resource_endpoint(
 def get_resource_endpoint(
     resource_id: uuid.UUID,
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("resources:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
 ) -> ResourceDetailResponse:
-    """Return single resource record with allocation history."""
-    return get_resource_detail(db, resource_id)
+    """Return single resource record with officer-scoped logistics redaction for public callers."""
+    return get_resource_detail(db, resource_id, actor=actor)
 
 
 @router.patch("/{resource_id}", response_model=ResourceDetailResponse)

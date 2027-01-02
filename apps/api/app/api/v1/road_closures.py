@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import ActorContext, require_permission
+from app.core.auth import ActorContext, get_optional_actor_context, require_permission
 from app.db.session import get_db
 from app.modules.operations.closures_service import (
     create_road_closure,
@@ -33,29 +33,30 @@ router = APIRouter(prefix="/road-closures", tags=["road-closures"])
 @router.get("/geojson", response_model=dict[str, Any])
 def get_road_closures_geojson_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("closures:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     verified_only: Annotated[bool, Query()] = True,
     include_test_data: Annotated[bool, Query()] = False,
 ) -> dict[str, Any]:
-    """Return EPSG:4326 GeoJSON of road closures (defaults to verified operational closures)."""
+    """Return EPSG:4326 GeoJSON of road closures (public visitors see verified closures only)."""
     return road_closures_geojson(
-        db, verified_only=verified_only, include_test_data=include_test_data
+        db, actor=actor, verified_only=verified_only, include_test_data=include_test_data
     )
 
 
 @router.get("", response_model=RoadClosureListResponse)
 def list_road_closures_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("closures:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     verification_status: Annotated[str | None, Query()] = None,
     include_test_data: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> RoadClosureListResponse:
-    """List road closures with status and verification filters."""
+    """List road closures with public-safe published filtering and officer attribution redaction."""
     return list_road_closures(
         db,
+        actor=actor,
         status_filter=status_filter,
         verification_filter=verification_status,
         include_test_data=include_test_data,

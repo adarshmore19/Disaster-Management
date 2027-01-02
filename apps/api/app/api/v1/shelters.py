@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import ActorContext, require_permission
+from app.core.auth import ActorContext, get_optional_actor_context, require_permission
 from app.db.session import get_db
 from app.modules.operations.shelters_service import (
     create_shelter,
@@ -34,29 +34,30 @@ router = APIRouter(prefix="/shelters", tags=["shelters"])
 @router.get("/geojson", response_model=dict[str, Any])
 def get_shelters_geojson_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("shelters:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     verified_only: Annotated[bool, Query()] = True,
     include_test_data: Annotated[bool, Query()] = False,
 ) -> dict[str, Any]:
-    """Return EPSG:4326 GeoJSON of shelters (defaults to verified shelters only)."""
+    """Return EPSG:4326 GeoJSON of shelters (public visitors see verified shelters only)."""
     return shelters_geojson(
-        db, verified_only=verified_only, include_test_data=include_test_data
+        db, actor=actor, verified_only=verified_only, include_test_data=include_test_data
     )
 
 
 @router.get("", response_model=ShelterListResponse)
 def list_shelters_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("shelters:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     operational_status: Annotated[str | None, Query()] = None,
     verification_status: Annotated[str | None, Query()] = None,
     include_test_data: Annotated[bool, Query()] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ShelterListResponse:
-    """List shelters with status/verification filtering and capacity summaries."""
+    """List shelters (public read-only visitors see verified public shelter capacity)."""
     return list_shelters(
         db,
+        actor=actor,
         status_filter=operational_status,
         verification_filter=verification_status,
         include_test_data=include_test_data,
@@ -79,10 +80,10 @@ def create_shelter_endpoint(
 def get_shelter_endpoint(
     shelter_id: uuid.UUID,
     db: Annotated[Session, Depends(get_db)],
-    _actor: Annotated[ActorContext, Depends(require_permission("shelters:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
 ) -> ShelterItem:
-    """Return single shelter record."""
-    return get_shelter_detail(db, shelter_id)
+    """Return single shelter record (public visitors restricted to verified shelters)."""
+    return get_shelter_detail(db, shelter_id, actor=actor)
 
 
 @router.patch("/{shelter_id}", response_model=ShelterItem)

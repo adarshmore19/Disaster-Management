@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import ActorContext, require_permission
+from app.core.auth import ActorContext, get_optional_actor_context, require_permission
 from app.db.session import get_db
 from app.modules.operations.import_service import (
     approve_and_publish_import_batch,
@@ -37,11 +37,14 @@ audit_router = APIRouter(prefix="/audit", tags=["audit"])
 @router.get("/overview", response_model=OperationsOverviewResponse)
 def get_operations_overview_endpoint(
     db: Annotated[Session, Depends(get_db)],
-    actor: Annotated[ActorContext, Depends(require_permission("operations:view"))],
+    actor: Annotated[ActorContext, Depends(get_optional_actor_context)],
     include_test_data: Annotated[bool, Query()] = False,
+    state_code: Annotated[str | None, Query()] = None,
 ) -> OperationsOverviewResponse:
-    """Return live aggregated metrics and recent activity across incidents, shelters, resources."""
-    return build_operations_overview(db, actor=actor, include_test_data=include_test_data)
+    """Return live aggregated metrics across national context and operational registries."""
+    return build_operations_overview(
+        db, actor=actor, include_test_data=include_test_data, state_code=state_code
+    )
 
 
 @router.get("/imports", response_model=OperationalImportBatchListResponse)

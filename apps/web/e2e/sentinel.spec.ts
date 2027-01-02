@@ -26,18 +26,24 @@ async function triggerScrollReveals(page: import("@playwright/test").Page) {
 }
 
 const CORE_ROUTES = [
-  { path: "/", slug: "overview", heading: /Which villages or wards need attention/i },
+  { path: "/", slug: "overview", heading: /National multi-hazard intelligence grounded in physical truth/i },
   { path: "/map", slug: "map", heading: /Locality Polygons|Chandrapur/i },
   { path: "/digital-twin", slug: "digital-twin", heading: /Spatial Evidence, Rust D8 HAND Relief/i },
   { path: "/predictions", slug: "predictions", heading: /Predictive ML Readiness/i },
-  { path: "/operations", slug: "operations", heading: /Emergency Operations|Live Operational Command Overview/i },
+  { path: "/operations", slug: "operations", heading: /India Operational Command Overview/i },
   { path: "/incidents", slug: "incidents", heading: /Incident Command Queue/i },
   { path: "/shelters", slug: "shelters", heading: /Shelter Registry/i },
   { path: "/resources", slug: "resources", heading: /Response Resource Registry/i },
   { path: "/assignments", slug: "assignments", heading: /Assignments & Coordination/i },
   { path: "/road-closures", slug: "road-closures", heading: /Road Closures/i },
-  { path: "/imports", slug: "imports", heading: /Chandrapur Operational Data Import/i },
+  { path: "/imports", slug: "imports", heading: /Operational Data Import/i },
   { path: "/audit", slug: "audit", heading: /Immutable Operational Audit Ledger/i },
+  { path: "/national", slug: "national-overview", heading: /National Disaster Intelligence/i },
+  { path: "/national/map", slug: "national-map", heading: /India National Disaster Intelligence Map/i },
+  { path: "/national/disasters", slug: "national-disasters", heading: /Historical Multi-Hazard Event Registry/i },
+  { path: "/national/hazards", slug: "national-hazards", heading: /Multi-Hazard Intelligence & Modeling Architecture/i },
+  { path: "/national/geography", slug: "national-geography", heading: /National Geography & Data Completeness/i },
+  { path: "/national/sources", slug: "national-sources", heading: /Data Source Provenance & Ingestion Pipeline/i },
 ] as const;
 
 test.describe("SentinelAI Website End-to-End QA", () => {
@@ -183,12 +189,29 @@ test.describe("SentinelAI Website End-to-End QA", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // Unauthenticated /audit shows auth error safely
+    // Public Operations pages load cleanly without login wall
+    for (const pubPath of ["/operations", "/incidents", "/shelters", "/resources", "/assignments", "/road-closures"]) {
+      await page.goto(pubPath, { waitUntil: "networkidle" });
+      await expect(page.getByText(/Authentication credentials required/i)).toHaveCount(0);
+    }
+
+    // National Disasters & Evidence Gallery verification (verified images + empty state)
+    await page.goto("/national/disasters", { waitUntil: "networkidle" });
+    await page.getByLabel(/Only show events with verified incident imagery/i).check();
+    await page.waitForTimeout(350);
+    await expect(page.getByText(/1 IMG|2 IMG|3 IMG/i).first()).toBeVisible();
+    await page.getByText(/1 IMG|2 IMG|3 IMG/i).first().click();
+    await expect(page.getByLabel(/Verified incident imagery gallery/i)).toBeVisible();
+    await page.getByLabel(/Only show events with verified incident imagery/i).uncheck();
+
+    // Unauthenticated /audit remains strictly protected (401)
     await page.goto("/audit", { waitUntil: "networkidle" });
     await expect(page.getByText(/Authentication credentials required/i)).toBeVisible();
 
-    // Sign in as ddma_officer (dev password) on /operations
+    // Sign in as ddma_officer (dev password) via collapsible Officer Sign In bar on /operations
     await page.goto("/operations", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Public Information Mode/i)).toBeVisible();
+    await page.getByRole("button", { name: /^Officer Sign In$/i }).click();
     await page.fill("#ops-login-username", "ddma_officer");
     await page.fill("#ops-login-password", "SentinelOps!2026");
     await page.getByRole("button", { name: /^Sign In$/i }).click();
@@ -233,7 +256,7 @@ test.describe("SentinelAI Website End-to-End QA", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      for (const pathUrl of ["/", "/map", "/digital-twin", "/operations", "/imports", "/audit"]) {
+      for (const pathUrl of ["/", "/map", "/digital-twin", "/operations", "/imports", "/audit", "/national", "/national/disasters", "/national/geography"]) {
         await page.goto(pathUrl, { waitUntil: "networkidle" });
         const hasOverflow = await page.evaluate(
           () => document.documentElement.scrollWidth > window.innerWidth + 1

@@ -6,11 +6,18 @@ import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
 import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
 import {
+  AccessModeBanner,
   formatUtcTimestamp,
   severityBadgeClass,
   statusBadgeClass,
 } from "@/features/operations/ops-ui";
-import { createIncident, fetchIncidents, rejectIncident, verifyIncident } from "@/lib/api-client";
+import {
+  createIncident,
+  fetchIncidents,
+  rejectIncident,
+  submitPublicCitizenReport,
+  verifyIncident,
+} from "@/lib/api-client";
 import { MOTION_DURATION, MOTION_EASE_OUT_EXPO } from "@/lib/motion";
 import type { IncidentItem } from "@/types/api";
 
@@ -64,20 +71,31 @@ export function IncidentsWorkspaceView() {
     setSubmitting(true);
     setError(null);
     try {
-      await createIncident({
-        title,
-        description,
-        category,
-        severity,
-        lon: lon ? Number(lon) : undefined,
-        lat: lat ? Number(lat) : undefined,
-      });
+      if (hasPermission("incidents:create")) {
+        await createIncident({
+          title,
+          description,
+          category,
+          severity,
+          lon: lon ? Number(lon) : undefined,
+          lat: lat ? Number(lat) : undefined,
+        });
+      } else {
+        await submitPublicCitizenReport({
+          title,
+          description,
+          category,
+          severity: severity === "critical" ? "high" : (severity as "low" | "moderate" | "high"),
+          lon: lon ? Number(lon) : undefined,
+          lat: lat ? Number(lat) : undefined,
+        });
+      }
       setTitle("");
       setDescription("");
       setShowForm(false);
       await loadIncidents();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create incident.");
+      setError(err instanceof Error ? err.message : "Unable to submit incident report.");
     } finally {
       setSubmitting(false);
     }
@@ -128,19 +146,27 @@ export function IncidentsWorkspaceView() {
     >
       <PageHeading
         title="Incident Command Queue"
-        eyebrow="Emergency Operations / Reports & Triage"
-        description="Track reported, verified, active, and resolved emergencies. All verifications require human officer sign-off."
+        eyebrow="SentinelAI India · Emergency Operations / Triage"
+        description="Public visitors may inspect published reports and submit unverified citizen alerts. Reporter PII, verification, rejection, and officer dispatch require authenticated officer credentials."
         actions={
-          canCreate ? (
-            <button
-              type="button"
-              onClick={() => setShowForm((v) => !v)}
-              className="min-h-[36px] rounded-[4px] border border-accent bg-accent px-3 text-xs font-medium text-accent-fg hover:bg-accent-strong"
-            >
-              {showForm ? "Close Form" : "+ Report Incident"}
-            </button>
-          ) : undefined
+          <button
+            type="button"
+            onClick={() => setShowForm((v) => !v)}
+            className="min-h-[36px] rounded-[4px] border border-accent bg-accent px-3 text-xs font-medium text-accent-fg hover:bg-accent-strong"
+          >
+            {showForm
+              ? "Close Form"
+              : canCreate
+                ? "+ Report Incident"
+                : "+ Submit Citizen Report"}
+          </button>
         }
+      />
+
+      <AccessModeBanner
+        canMutate={canCreate || canVerify}
+        publicNotice="Viewing public-safe incident summaries (drafts and reporter PII redacted)."
+        restrictedNotice="Authorized officer session · PII and verification actions active."
       />
 
       <section className="rounded-[6px] border border-line bg-surface p-4 space-y-3">

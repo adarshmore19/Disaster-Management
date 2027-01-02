@@ -9,7 +9,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: `${BRAND_CONFIG.platformName} · ${BRAND_CONFIG.deploymentName}`,
-  description: `${BRAND_CONFIG.tagline} — Chandrapur district riverine flood situational awareness and human-supervised coordination.`,
+  description: `${BRAND_CONFIG.tagline} — National multi-hazard visibility across India and the Chandrapur district flood digital twin pilot.`,
   icons: {
     icon: [{ url: "/favicon.png", sizes: "150x150", type: "image/png" }],
     shortcut: "/favicon.png",

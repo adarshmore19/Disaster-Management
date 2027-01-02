@@ -8,6 +8,7 @@ from app.api.v1.digital_twin import router as digital_twin_router
 from app.api.v1.geography import router as geography_router
 from app.api.v1.hydrometeorology import router as hydrometeorology_router
 from app.api.v1.incidents import router as incidents_router
+from app.api.v1.national import router as national_router
 from app.api.v1.operations import audit_router
 from app.api.v1.operations import router as operations_router
 from app.api.v1.predictions import router as predictions_router
@@ -30,3 +31,4 @@ api_v1_router.include_router(assignments_router)
 api_v1_router.include_router(road_closures_router)
 api_v1_router.include_router(operations_router)
 api_v1_router.include_router(audit_router)
+api_v1_router.include_router(national_router)

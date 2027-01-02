@@ -27,6 +27,7 @@ SESSION_COOKIE_NAME = "sentinelai_session"
 CSRF_COOKIE_NAME = "sentinelai_csrf"
 
 ActorRole = Literal[
+    "public_viewer",
     "anonymous_dev",
     "operator",
     "admin",
@@ -184,6 +185,16 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         }
     ),
 }
+ROLE_PERMISSIONS["public_viewer"] = frozenset(
+    {
+        "operations:view",
+        "incidents:view",
+        "shelters:view",
+        "resources:view",
+        "assignments:view",
+        "closures:view",
+    }
+)
 # Local dev fallback when auth_required=False and no keys/cookies are supplied.
 ROLE_PERMISSIONS["anonymous_dev"] = ROLE_PERMISSIONS["control_room_operator"]
 
@@ -292,6 +303,9 @@ class LoginRateLimiter:
 
 
 login_rate_limiter = LoginRateLimiter()
+public_report_rate_limiter = LoginRateLimiter(
+    max_attempts=6, max_ip_attempts=12, window_seconds=300
+)
 
 
 def actor_has_permission(role: str, permission: str) -> bool:
@@ -397,12 +411,13 @@ def _authenticate_session_cookie(request: Request, raw_cookie: str) -> ActorCont
         )
 
 
-def get_actor_context(
+def _resolve_actor_from_request(
     request: Request,
-    authorization: str | None = Header(default=None),
-    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    authorization: str | None,
+    x_api_key: str | None,
+    *,
+    allow_public_readonly: bool,
 ) -> ActorContext:
-    """Authenticate caller via X-API-Key / Bearer header, or HTTP-only session cookie."""
     settings = _resolve_settings(request)
     enforced = (
         settings.auth_required
@@ -439,6 +454,13 @@ def get_actor_context(
         return _authenticate_session_cookie(request, cookie_token)
 
     if enforced:
+        if allow_public_readonly and request.method == "GET":
+            return ActorContext(
+                actor_id="public_visitor",
+                role="public_viewer",
+                authenticated=False,
+                auth_method="public_readonly",
+            )
         logger.warning(
             "Unauthenticated request rejected",
             extra={"path": request.url.path, "status_code": 401},
@@ -453,6 +475,28 @@ def get_actor_context(
         role="anonymous_dev",
         authenticated=False,
         auth_method="dev_fallback",
+    )
+
+
+def get_actor_context(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> ActorContext:
+    """Authenticate caller via X-API-Key / Bearer header, or HTTP-only session cookie."""
+    return _resolve_actor_from_request(
+        request, authorization, x_api_key, allow_public_readonly=False
+    )
+
+
+def get_optional_actor_context(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> ActorContext:
+    """Authenticate when credentials exist; otherwise return scoped public_viewer on GET."""
+    return _resolve_actor_from_request(
+        request, authorization, x_api_key, allow_public_readonly=True
     )
 
 

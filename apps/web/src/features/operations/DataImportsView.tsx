@@ -37,7 +37,7 @@ export function DataImportsView() {
   const [category, setCategory] = useState("shelters");
   const [sourceFormat, setSourceFormat] = useState<"csv" | "geojson">("csv");
   const [filename, setFilename] = useState("chandrapur_shelters.csv");
-  const [sourceOrg, setSourceOrg] = useState("Chandrapur DDMA");
+  const [sourceOrg, setSourceOrg] = useState("State / District SDMA / DDMA");
   const [inputCrs, setInputCrs] = useState<"EPSG:4326" | "EPSG:32644">("EPSG:4326");
   const [lastVerifiedAt, setLastVerifiedAt] = useState("");
   const [isTestData, setIsTestData] = useState(false);
@@ -81,8 +81,8 @@ export function DataImportsView() {
       className="space-y-6"
     >
       <PageHeading
-        title="Chandrapur Operational Data Import & Official Contacts"
-        eyebrow="Governance / Staged Datasets"
+        title="Operational Data Import & Official Contacts"
+        eyebrow="SentinelAI India · Governance / Staged Datasets"
         description="Stage validated CSV/GeoJSON records, inspect CRS & coordinate bounds plus duplicate reports, and require explicit officer approval before publishing."
         actions={<StatusBadge tone="warning">Two-Stage Preview Required</StatusBadge>}
       />

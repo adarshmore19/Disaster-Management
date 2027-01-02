@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { useOpsSession } from "@/components/OpsSessionProvider";
 import { EmptyState, PageHeading, Skeleton } from "@/components/ui/Primitives";
-import { formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
+import { AccessModeBanner, formatUtcTimestamp, statusBadgeClass } from "@/features/operations/ops-ui";
 import {
   createShelter,
   fetchShelters,
@@ -102,8 +102,8 @@ export function SheltersView() {
     >
       <PageHeading
         title="Shelter Registry & Occupancy"
-        eyebrow="Emergency Operations / Shelters"
-        description="Unverified shelters are never marked safe or operational until verified by an authorized officer."
+        eyebrow="SentinelAI India · Emergency Operations / Shelters"
+        description="Public visitors see verified public shelter capacities only. Unverified shelters remain restricted to authorized officers until verified."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -130,6 +130,12 @@ export function SheltersView() {
             )}
           </div>
         }
+      />
+
+      <AccessModeBanner
+        canMutate={canCreate || canVerify || canUpdateOcc}
+        publicNotice="Showing verified public shelter availability (unverified drafts & private notes redacted)."
+        restrictedNotice="Authorized officer session · Shelter creation, occupancy & verification active."
       />
 
       {error && (

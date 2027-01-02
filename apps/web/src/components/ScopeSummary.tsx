@@ -62,13 +62,13 @@ export function ScopeSummary() {
         <section aria-labelledby="phase1-scope-heading" className="space-y-6 lg:col-span-5">
           <div>
             <p className="text-xs font-medium text-ink-muted">
-              Chandrapur District · Riverine Only · No Public Alerts
+              India National Scope · Chandrapur Regional Pilot
             </p>
             <h2
               id="phase1-scope-heading"
               className="font-display mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-ink"
             >
-              Pilot Boundaries &amp; Physical Profile
+              National Coverage &amp; Pilot Boundaries
             </h2>
           </div>
 

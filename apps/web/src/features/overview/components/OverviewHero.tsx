@@ -53,46 +53,56 @@ export function OverviewHero() {
               id="hero-central-question"
               className="font-display max-w-[18ch] text-3xl font-semibold leading-[1.06] tracking-[-0.035em] text-ink sm:text-[2.6rem] xl:text-[3.05rem]"
             >
-              Which villages or wards need attention, in what order, and why?
+              National multi-hazard intelligence grounded in physical truth.
             </h2>
           </HeroRevealItem>
 
           <HeroRevealItem>
             <p className="max-w-[58ch] text-[15px] leading-[1.7] text-ink-muted sm:text-base">
-              Chandrapur’s geographical and hydrometeorological baseline is anchored in{" "}
+              Built for India-wide disaster intelligence across{" "}
+              <strong className="font-semibold text-ink">36 States &amp; UTs</strong> and{" "}
+              <strong className="font-semibold text-ink">736 Districts</strong> (
+              <code className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[13px] text-ink">
+                {BRAND_CONFIG.outputCrs}
+              </code>
+              ), anchored by the high-resolution{" "}
+              <strong className="font-semibold text-ink">Chandrapur flood pilot</strong> (1,886
+              village polygons in{" "}
               <code className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[13px] text-ink">
                 {BRAND_CONFIG.storageCrs}
-              </code>{" "}
-              before any flood-impact model runs: reconciling{" "}
-              <strong className="font-semibold text-ink">1,886 locality polygons</strong> (73
-              unnamed), tracing <strong className="font-semibold text-ink">6,160</strong>{" "}
-              HydroRIVERS segments, and auditing{" "}
-              <strong className="font-semibold text-ink">33,948</strong> terrain and land-cover
-              records without fabricated risk scores.
+              </code>
+              , 6,160 HydroRIVERS segments) with strict evidence verification.
             </p>
           </HeroRevealItem>
 
           <HeroRevealItem>
-            <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
-                href="/map"
+                href="/national/map"
                 className="group inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-accent-fg shadow-sm transition-[background-color,transform] duration-150 hover:bg-accent-strong active:scale-[0.985]"
               >
                 <MapLayersIcon className="h-4 w-4" />
-                <span>Open GIS Operations Map</span>
+                <span>Open India National Map</span>
                 <ChevronRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
               <Link
-                href="/digital-twin"
+                href="/map"
+                className="group inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-hover"
+              >
+                <span>Chandrapur Pilot Map</span>
+                <ChevronRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </Link>
+              <Link
+                href="/operations"
                 className="group inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
               >
-                <span>Explore Digital Twin</span>
+                <span>Public Operations</span>
                 <ChevronRightIcon className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
             </div>
             <p className="mt-2.5 text-xs text-ink-muted">
-              Elevation span <span className="font-mono tabular-nums text-ink">83.7–584.1 m</span> ·
-              Supervised predictions remain disabled until village labels are verified.
+              Pilot elevation span <span className="font-mono tabular-nums text-ink">83.7–584.1 m</span> ·
+              ML impact predictions remain label-gated to prevent fabricated risk scores.
             </p>
           </HeroRevealItem>
 

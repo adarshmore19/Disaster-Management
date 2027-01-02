@@ -1,8 +1,8 @@
-# SentinelAI · Chandrapur Flood Action Console
+# SentinelAI · National Disaster Intelligence Platform
 
-> **Project status:** Phases A, B, C & D implemented and verified (Hybrid Python + Rust PyO3 kernels, Event ML Pipeline, Chandrapur Flood Digital Twin, and Emergency Operations / RBAC Coordination)  
-> **Current phase:** Phase D Complete — pilot platform for **Chandrapur, Maharashtra** (Godavari basin: Wardha, Wainganga, Erai), ready for verified external dataset ingestion and official district roster provisioning  
-> **Long-term vision:** Multi-hazard, multi-region SentinelAI disaster intelligence and emergency coordination platform
+> **Project status:** National Multi-Hazard Expansion + Chandrapur Pilot implemented and verified (Hybrid Python + Rust PyO3 kernels, India-Wide 36-State/736-District GIS, `2,119` Real Historical Disasters, Verified Imagery Galleries, Public Read-Only Operations & RBAC Officer Coordination)  
+> **Primary scope:** **India** (Multi-Hazard National Platform) with verified high-resolution regional pilot for **Chandrapur District, Maharashtra** (`15` talukas, `1,886` villages, Godavari basin)  
+> **Access policy:** Public read-only situational operations open to all visitors; officer/admin mutations and PII/audit logs protected via RBAC + CSRF + cookie sessions (`docs/PUBLIC_OPERATIONS_ACCESS.md`)
 
 ## 1. Overview
 
@@ -292,8 +292,9 @@ uv run --directory apps/api python ../../scripts/smoke_check.py
 
 ## 13. Current status and known limitations
 
-- **Phases A, B, C, D & D.1 status:** Hybrid `FastAPI` + `PostGIS 3.4` (`Alembic 0007_phase_d1_imports_contacts`) + `Rust PyO3` kernels (`18/18` Rust tests passing; `9,430` real HAND rows across `1,886` localities), event-specific ML pipeline & explainer, 12-layer Flood Digital Twin with Phase D operational overlays, and hardened 6-role RBAC Emergency Operations Console (`/operations`, `/incidents`, `/shelters`, `/resources`, `/assignments`, `/road-closures`, `/imports`, `/audit` + DB-triggered immutable `audit_events` + CSV/GeoJSON two-stage import) are implemented and verified (`63/63` backend tests, `22/22` frontend Vitest tests, Playwright live 13-step E2E workflow).
-- **Domain & data limitations:** Official LGD bulk download is CAPTCHA-gated; `weather_observations`, `hydrological_observations`, dated Chandrapur `flood_events`, verified village-level `locality_flood_labels`, verified `shelters` / `response_resources` / `road_closures`, and hydraulic bathymetry/rating curves remain `0` rows awaiting verified external acquisition (`can_train_supervised_model=false`, `can_run_physical_simulation=false`). Real emergencies must continue to go to **112**.
+- **National Multi-Hazard Expansion (`0008_national_multi_hazard`):** Unified `EPSG:4326` India hierarchy (`1` country, `36` States/UTs, `736` Districts + `15` Chandrapur Talukas & `1,886` Villages), `59` standardized hazard subtypes across `8` categories, `2,119` real deduplicated historical disasters (`2,463` linked evidence records from NOAA NGDC, USGS ComCat, NOAA IBTrACS, and NASA EONET), PostGIS `ST_AsMVT` vector tiles, and 6 new interactive views under `/national` (`/national`, `/national/map`, `/national/disasters`, `/national/hazards`, `/national/geography`, `/national/sources`).
+- **Phases A, B, C, D & D.1 status:** Hybrid `FastAPI` + `PostGIS 3.4` (`Alembic 0008_national_multi_hazard`) + `Rust PyO3` kernels (`9,430` real HAND rows across `1,886` localities), event-specific ML pipeline & explainer, 12-layer Pilot Flood Digital Twin, and hardened 6-role RBAC Emergency Operations Console (`/operations`, `/incidents`, `/shelters`, `/resources`, `/assignments`, `/road-closures`, `/imports`, `/audit` + DB-triggered immutable `audit_events` + CSV/GeoJSON two-stage import) are preserved intact.
+- **Domain & data limitations:** Official LGD bulk download is CAPTCHA-gated; Indian agency bulk APIs (NDMIS, NRSC Bhuvan, GSI Bhukosh, India-WRIS/NWIC, EM-DAT, FIRMS, GPM IMERG) remain honestly tracked as gated/manual until credentials are supplied; `weather_observations`, `hydrological_observations`, dated Chandrapur `flood_events`, verified village-level `locality_flood_labels`, verified `shelters` / `response_resources` / `road_closures`, and hydraulic bathymetry/rating curves remain empty awaiting verified external acquisition (`can_train_supervised_model=false`, zero fabricated ML scores across all 10 national hazard pipelines). Real emergencies must continue to go to **112**.
 
 ---
 

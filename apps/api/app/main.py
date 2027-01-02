@@ -70,6 +70,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response = await call_next(request)
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
             response.headers["X-Request-ID"] = req_id
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+            response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+            auth_prefix = f"{resolved_settings.api_v1_prefix}/auth"
+            audit_prefix = f"{resolved_settings.api_v1_prefix}/audit"
+            if request.url.path.startswith((auth_prefix, audit_prefix)):
+                response.headers["Cache-Control"] = "no-store"
             logger.info(
                 "HTTP request completed",
                 extra={

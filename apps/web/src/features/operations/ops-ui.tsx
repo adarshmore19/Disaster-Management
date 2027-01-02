@@ -74,6 +74,7 @@ export function OperatorAuthPanel({ onSignedIn }: { onSignedIn?: () => void }) {
   const [submitting, setSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [showRotate, setShowRotate] = useState(false);
+  const [showSignIn, setShowSignIn] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -222,69 +223,111 @@ export function OperatorAuthPanel({ onSignedIn }: { onSignedIn?: () => void }) {
   }
 
   return (
-    <form
-      onSubmit={(e) => void handleLogin(e)}
-      className="rounded-[6px] border border-line bg-surface p-4 space-y-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-            Operational Staff Authentication (RBAC Session)
-          </h3>
+    <div className="rounded-[6px] border border-line bg-surface p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-[2px] border border-accent/40 bg-accent/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-accent">
+              Public Information Mode
+            </span>
+            <h3 className="text-xs font-semibold text-ink">
+              Open National Disaster Intelligence &amp; Operations Read Access
+            </h3>
+          </div>
           <p className="text-[11px] text-ink-muted">
-            Sign in with your district credentials for verified officer, responder, or admin
-            actions.
+            Verified incidents, shelters, resource summaries, and closures are publicly viewable.
+            Mutations, private PII, contacts, and audit trails require authenticated officer access.
           </p>
         </div>
-        <span className="rounded-[2px] border border-line bg-surface-muted px-2 py-0.5 font-mono text-[10px] text-ink-muted">
-          Current: {session?.role ?? "anonymous"}
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-[160px] flex-1">
-          <label htmlFor="ops-login-username" className="block font-mono text-[10px] text-ink-muted">
-            Username or Email
-          </label>
-          <input
-            id="ops-login-username"
-            type="text"
-            required
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="e.g. ddma_officer"
-            className="mt-1 w-full rounded-[4px] border border-line bg-surface-raised px-2.5 py-1.5 text-xs text-ink"
-          />
-        </div>
-        <div className="min-w-[160px] flex-1">
-          <label htmlFor="ops-login-password" className="block font-mono text-[10px] text-ink-muted">
-            Password
-          </label>
-          <input
-            id="ops-login-password"
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter password"
-            className="mt-1 w-full rounded-[4px] border border-line bg-surface-raised px-2.5 py-1.5 text-xs text-ink"
-          />
-        </div>
         <button
-          type="submit"
-          disabled={submitting}
-          className="min-h-[34px] rounded-[4px] border border-accent bg-accent px-4 text-xs font-medium text-accent-fg hover:bg-accent-strong disabled:opacity-60"
+          type="button"
+          onClick={() => setShowSignIn((v) => !v)}
+          className="min-h-[34px] shrink-0 rounded-[4px] border border-line-strong bg-surface-raised px-3 text-xs font-medium text-ink hover:bg-surface-hover"
         >
-          {submitting ? "Signing in..." : "Sign In"}
+          {showSignIn ? "Hide Officer Sign In" : "Officer Sign In"}
         </button>
       </div>
 
-      {authError && (
-        <p role="alert" className="text-xs text-danger-fg">
-          {authError}
-        </p>
+      {showSignIn && (
+        <form onSubmit={(e) => void handleLogin(e)} className="border-t border-line pt-3 space-y-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[160px] flex-1">
+              <label htmlFor="ops-login-username" className="block font-mono text-[10px] text-ink-muted">
+                Username or Email
+              </label>
+              <input
+                id="ops-login-username"
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="e.g. ddma_officer"
+                className="mt-1 w-full rounded-[4px] border border-line bg-surface-raised px-2.5 py-1.5 text-xs text-ink"
+              />
+            </div>
+            <div className="min-w-[160px] flex-1">
+              <label htmlFor="ops-login-password" className="block font-mono text-[10px] text-ink-muted">
+                Password
+              </label>
+              <input
+                id="ops-login-password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="mt-1 w-full rounded-[4px] border border-line bg-surface-raised px-2.5 py-1.5 text-xs text-ink"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="min-h-[34px] rounded-[4px] border border-accent bg-accent px-4 text-xs font-medium text-accent-fg hover:bg-accent-strong disabled:opacity-60"
+            >
+              {submitting ? "Signing in..." : "Sign In"}
+            </button>
+          </div>
+
+          {authError && (
+            <p role="alert" className="text-xs text-danger-fg">
+              {authError}
+            </p>
+          )}
+        </form>
       )}
-    </form>
+    </div>
+  );
+}
+
+export function AccessModeBanner({
+  canMutate,
+  publicNotice,
+  restrictedNotice,
+}: {
+  canMutate: boolean;
+  publicNotice: string;
+  restrictedNotice: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-line bg-surface px-3.5 py-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={`inline-flex items-center rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+            canMutate
+              ? "border-ok-border bg-ok-bg/40 text-ok-fg"
+              : "border-accent/40 bg-accent/10 text-accent"
+          }`}
+        >
+          {canMutate ? "Officer Session Active" : "Public Read-Only View"}
+        </span>
+        <span className="text-ink-muted">{canMutate ? restrictedNotice : publicNotice}</span>
+      </div>
+      {!canMutate && (
+        <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+          Officer Access Required for Writes
+        </span>
+      )}
+    </div>
   );
 }
 

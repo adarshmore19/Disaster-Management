@@ -759,6 +759,9 @@ export interface AuditEventItem {
 export interface OperationsOverviewResponse {
   generated_at: string;
   data_freshness_note: string;
+  access_mode?: string;
+  geographic_scope?: Record<string, string>;
+  national_context?: Record<string, number>;
   incidents: Record<string, number>;
   resources: Record<string, number>;
   shelters: Record<string, number>;
@@ -768,6 +771,7 @@ export interface OperationsOverviewResponse {
     verified_contacts?: number;
     published_import_batches?: number;
     excluded_test_incidents?: number;
+    access_policy_note?: string;
     route_safety_disclaimer?: string;
   };
   recent_incidents: IncidentItem[];

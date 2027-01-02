@@ -108,7 +108,7 @@ describe("Phase D Emergency Operations UI & RBAC", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Live Operational Command Overview")).toBeInTheDocument();
+      expect(screen.getByText("India Operational Command Overview")).toBeInTheDocument();
     });
     expect(screen.getByText("Wardha Ghat Rise")).toBeInTheDocument();
     expect(screen.getByText(/incident\.verify/)).toBeInTheDocument();
@@ -507,5 +507,105 @@ describe("Phase D Emergency Operations UI & RBAC", () => {
     expect(
       fetchSpy.mock.calls.some(([u]) => String(u).includes("/api/v1/auth/change-password"))
     ).toBe(true);
+  });
+
+  it("renders OperationsOverviewView and IncidentsWorkspaceView in public read-only mode without auth wall", async () => {
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation((input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/session") || url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: "Not signed in" }), { status: 401 }));
+      }
+      if (url.includes("/api/v1/operations/overview")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              generated_at: "2027-01-02T12:00:00Z",
+              data_freshness_note: "Public read-only snapshot.",
+              access_mode: "public_readonly",
+              geographic_scope: {
+                country: "India",
+                active_region: "All India",
+                village_coverage_note: "36 States/UTs + Chandrapur 1,886 pilot villages.",
+              },
+              national_context: {
+                states_and_uts: 36,
+                districts_mapped: 736,
+                historical_events_count: 2119,
+                chandrapur_pilot_villages: 1886,
+              },
+              incidents: { total: 1, active: 0, unverified: 1, critical: 0, resolved: 0 },
+              shelters: { verified: 1, operational: 1, capacity: 100, occupancy: 10, remaining_capacity: 90 },
+              resources: { available: 2, deployed: 0, unavailable: 0, pending_assignments: 0 },
+              road_closures: { verified_closed: 0, unverified: 0 },
+              data_quality: { access_policy_note: "Public read-only operational view active." },
+              recent_incidents: [],
+              recent_assignments: [],
+              recent_closures: [],
+              recent_audit: [],
+            }),
+            { status: 200 }
+          )
+        );
+      }
+      if (url.includes("/api/v1/incidents/public-report") && init?.method === "POST") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "inc-pub-1",
+              title: "Citizen Flood Report",
+              description: "Road flooding observed",
+              category: "flooding",
+              hazard_type: "riverine_flood",
+              severity: "moderate",
+              status: "reported",
+              verification_status: "unverified",
+              source: "citizen_public_portal",
+              evidence_references: [],
+              is_test_data: false,
+              version: 1,
+              created_by: "citizen_public_portal",
+              created_at: "2027-01-02T12:00:00Z",
+              updated_at: "2027-01-02T12:00:00Z",
+              history: [],
+            }),
+            { status: 201 }
+          )
+        );
+      }
+      if (url.includes("/api/v1/incidents")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ items: [], pagination: { total: 0, limit: 100, offset: 0 } }), {
+            status: 200,
+          })
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    render(
+      <OpsSessionProvider>
+        <OperationsOverviewView />
+        <IncidentsWorkspaceView />
+      </OpsSessionProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/India Operational Command Overview/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Public Information Mode/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Authentication credentials required/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Submit Citizen Report" }));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Citizen Flood Report" } });
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "Road flooding observed near culvert." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit Incident Report" }));
+
+    await waitFor(() => {
+      expect(
+        fetchSpy.mock.calls.some(([u]) => String(u).includes("/api/v1/incidents/public-report"))
+      ).toBe(true);
+    });
   });
 });
